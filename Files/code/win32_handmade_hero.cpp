@@ -16,10 +16,10 @@ bool Running = false;
 
 // Bitmap variables and functions.
 
-static Win32BitmapBuffer GlobalBackbuffer;
+static win32_bitmap_buffer GlobalBackbuffer;
 
-ClientWindowDimension GetClientWindowDimension(HWND WindowHandle) {
-	ClientWindowDimension ClientWindowDimension;
+client_window_dimension GetClientWindowDimension(HWND WindowHandle) {
+	client_window_dimension ClientWindowDimension;
 
 	RECT ClientRect;
 	GetClientRect(WindowHandle, &ClientRect);
@@ -30,7 +30,7 @@ ClientWindowDimension GetClientWindowDimension(HWND WindowHandle) {
 }
 
 // Bitmap creation and manipulation.
-static void ResizeDIBSection(Win32BitmapBuffer *Buffer, int32 Width, int32 Height) {
+static void ResizeDIBSection(win32_bitmap_buffer *Buffer, int32 Width, int32 Height) {
 
 	if(Buffer->Memory) {
 		VirtualFree(Buffer->Memory, NULL, MEM_RELEASE);
@@ -57,7 +57,7 @@ static void ResizeDIBSection(Win32BitmapBuffer *Buffer, int32 Width, int32 Heigh
 	// This function have a chance to be cleared.
 }
 
-static void DisplayBuffer(HDC DeviceContext, int32 WindowWidth, int32 WindowHeight, Win32BitmapBuffer Buffer) {
+static void DisplayBuffer(HDC DeviceContext, int32 WindowWidth, int32 WindowHeight, win32_bitmap_buffer Buffer) {
 	StretchDIBits(DeviceContext, 0, 0, Buffer.Width, Buffer.Height, 0, 0, Buffer.Width, Buffer.Height, Buffer.Memory, &Buffer.Info, DIB_RGB_COLORS, SRCCOPY);
 }
 #pragma endregion
@@ -81,8 +81,8 @@ static void LoadSoundLib(HWND WindowHandle, int32 BufferSize, int32 SamplesPerSe
 
 	HMODULE SoundLibLoad = LoadLibrary("dsound.dll");
 	if(SoundLibLoad) {
-		MyDirectSoundCreateFunction *MyDirectSoundCreate = (MyDirectSoundCreateFunction *)GetProcAddress(SoundLibLoad, "DirectSoundCreate");
-
+		my_direct_sound_create *MyDirectSoundCreate = (my_direct_sound_create *)GetProcAddress(SoundLibLoad, "DirectSoundCreate");
+		
 		LPDIRECTSOUND DirectSoundObject;
 		if(SUCCEEDED(MyDirectSoundCreate(0, &DirectSoundObject, 0))) {
 			if(SUCCEEDED(DirectSoundObject->SetCooperativeLevel(WindowHandle, DSSCL_PRIORITY))) {
@@ -147,7 +147,7 @@ static void LoadSoundLib(HWND WindowHandle, int32 BufferSize, int32 SamplesPerSe
 	// Start playing.
 }
 
-static void ClearSoundBuffer(SoundOutputConfig *SoundOutputConfig) {
+static void ClearSoundBuffer(sound_output_config *SoundOutputConfig) {
 	void *FirstWriteRegionPointer;
 	DWORD FirstWriteRegionLength;
 	void *SecondWriteRegionPointer;
@@ -166,7 +166,7 @@ static void ClearSoundBuffer(SoundOutputConfig *SoundOutputConfig) {
 	}
 }
 
-static void FillSoundBuffer(SoundOutputConfig *SoundOutputConfig, DWORD WriteRegionOffset, DWORD WriteRegionLength, SoundBuffer *SourceBuffer) {
+static void FillSoundBuffer(sound_output_config *SoundOutputConfig, DWORD WriteRegionOffset, DWORD WriteRegionLength, sound_buffer *SourceBuffer) {
 	void *FirstWriteRegionPointer;
 	DWORD FirstWriteRegionLength;
 	void *SecondWriteRegionPointer;
@@ -212,70 +212,59 @@ static void FillSoundBuffer(SoundOutputConfig *SoundOutputConfig, DWORD WriteReg
 ###################################################################################################
 */
 
-/* GLOBAL WINDOWS KEYBOARD STRUCT
-struct KeyboardInputInfo {
-	nat32 VirtualKeycode;
-	bool32 WithAlt;
-	bool32 WasPressed;
-	bool32 IsPressed;
-};
-
-static KeyboardInputInfo KeyInput;
-*/
-
 DWORD WINAPI ThereAreNoXInputLib(DWORD dwUserIndex, XINPUT_STATE* pState) {
 	return ERROR_DEVICE_NOT_CONNECTED;
 }
 
-typedef DWORD WINAPI XInputGetStateFunction(DWORD dwUserIndex, XINPUT_STATE* pState);
-static XInputGetStateFunction *XInputGetStatePointer = ThereAreNoXInputLib;
+typedef DWORD WINAPI xinput_get_state(DWORD dwUserIndex, XINPUT_STATE* pState);
+static xinput_get_state *XInputGetStatePointer = ThereAreNoXInputLib;
 #define XInputGetState XInputGetStatePointer
 
-typedef DWORD WINAPI XInputSetStateFunction(DWORD dwUserIndex, XINPUT_STATE* pState);
-static XInputSetStateFunction *XInputSetStatePointer = ThereAreNoXInputLib;
+typedef DWORD WINAPI xinput_set_state(DWORD dwUserIndex, XINPUT_STATE* pState);
+static xinput_set_state *XInputSetStatePointer = ThereAreNoXInputLib;
 #define XInputSetState XInputSetStatePointer
 
 static void LoadXInputLib() {
 	HMODULE XInputLibLoad = LoadLibrary("xinput1_4.dll");
 	if(XInputLibLoad) {
-		XInputGetStatePointer = (XInputGetStateFunction *)GetProcAddress(XInputLibLoad, "XInputGetState");
-		XInputSetStatePointer = (XInputSetStateFunction *)GetProcAddress(XInputLibLoad, "XInputSetState");
+		XInputGetStatePointer = (xinput_get_state *)GetProcAddress(XInputLibLoad, "XInputGetState");
+		XInputSetStatePointer = (xinput_set_state *)GetProcAddress(XInputLibLoad, "XInputSetState");
 	}else {
 		XInputLibLoad = LoadLibrary("xinput1_3.dll");
 		if(XInputLibLoad) {
-			XInputGetStatePointer = (XInputGetStateFunction *)GetProcAddress(XInputLibLoad, "XInputGetState");
-			XInputSetStatePointer = (XInputSetStateFunction *)GetProcAddress(XInputLibLoad, "XInputSetState");
+			XInputGetStatePointer = (xinput_get_state *)GetProcAddress(XInputLibLoad, "XInputGetState");
+			XInputSetStatePointer = (xinput_set_state *)GetProcAddress(XInputLibLoad, "XInputSetState");
 		}
 	}
 }
 
-static void ProcessKeyboardButton(GamepadButtonState *NewButtonState, bool32 IsPressed) {
+static void ProcessKeyboardButton(gamepad_button_state *NewButtonState, bool32 IsPressed) {
 	if(NewButtonState->EndedDown != IsPressed) {
 		NewButtonState->EndedDown = IsPressed;
 		++NewButtonState->TransitionCount;
 	}
 }
 
-static void process_digital_button(WORD buttons_state, nat16 button_bitmask, GamepadButtonState *old_button_state, GamepadButtonState *new_button_state) {
+static void NOTEST_ProcessDigitalButton(WORD buttons_state, nat16 button_bitmask, gamepad_button_state *old_button_state, gamepad_button_state *new_button_state) {
 	new_button_state->EndedDown = ((buttons_state & button_bitmask) == button_bitmask);
 	new_button_state->TransitionCount = (old_button_state->EndedDown != new_button_state->EndedDown) ? 1 : 0;
 }
 
-static rat32 process_analogic_stick(SHORT hardware_stick_value, SHORT dead_zone_constant) {
-	rat32 stick_value = 0;
+static rat32 NOTEST_ProcessAnalogicStick(SHORT HardwareStickValue, SHORT DeadZoneConstant) {
+	rat32 StickValue = 0;
 	
-	if(hardware_stick_value < -dead_zone_constant) {
-		stick_value = ((rat32)hardware_stick_value + (rat32)dead_zone_constant) / (32768.0f - (rat32)dead_zone_constant);
-	}else if(hardware_stick_value > dead_zone_constant) {
-		stick_value = ((rat32)hardware_stick_value - (rat32)dead_zone_constant) / (32768.0f - (rat32)dead_zone_constant);
+	if(HardwareStickValue < -DeadZoneConstant) {
+		StickValue = ((rat32)HardwareStickValue + (rat32)DeadZoneConstant) / (32768.0f - (rat32)DeadZoneConstant);
+	}else if(HardwareStickValue > DeadZoneConstant) {
+		StickValue = ((rat32)HardwareStickValue - (rat32)DeadZoneConstant) / (32768.0f - (rat32)DeadZoneConstant);
 	}
 	
-	return stick_value;
+	return StickValue;
 }
 
-static inline void ClearInput(gamepad_input *input_) {
-	for(int32 ControllerIndex = 0; ControllerIndex < ArrayCount(input_->gamepad_controller); ControllerIndex++) {
-		gamepad_controller_input *CurrentController = GetController(input_, ControllerIndex);
+static inline void ClearInput(NOTEST_gamepad_input *Input) {
+	for(int32 ControllerIndex = 0; ControllerIndex < ArrayCount(Input->NOTEST_GamepadController); ControllerIndex++) {
+		NOTEST_gamepad_controller_input *CurrentController = GetController(Input, ControllerIndex);
 		*CurrentController = {};
 	}
 }
@@ -295,8 +284,8 @@ void DEBUG_FreeFileMemory(void *Memory) {
 	VirtualFree(Memory, 0, MEM_RELEASE);
 }
 
-DEBUG_FileRead DEBUG_ReadFile(char *FileName) {
-	DEBUG_FileRead Result = {};
+DEBUG_file_read DEBUG_ReadFile(char *FileName) {
+	DEBUG_file_read Result = {};
 	HANDLE FileHandle = CreateFile(FileName, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
 	if(FileHandle == INVALID_HANDLE_VALUE) {
 		// ERROR CATCH.
@@ -368,29 +357,29 @@ inline FILETIME GetFileWriteTime(char *FileName) {
 	return LastWriteTime;
 }
 
-static Win32GameCode LoadGameCode(char *SourceFilePath, char *TempFilePath) {
-	Win32GameCode GameCode = {};
+static win32_game_code LoadGameCode(char *SourceFilePath, char *TempFilePath) {
+	win32_game_code GameCode = {};
 	CopyFile(SourceFilePath, TempFilePath, false);
 	GameCode.LastWriteTime = GetFileWriteTime(SourceFilePath);
 	GameCode.GameCodeDLL = LoadLibrary(TempFilePath);
 	if(GameCode.GameCodeDLL) {
-		GameCode.Update = (GameUpdateFunction *)GetProcAddress(GameCode.GameCodeDLL, "GameUpdate");
-		GameCode.Sound = (GameSoundFunction *)GetProcAddress(GameCode.GameCodeDLL, "GameSoundOutput");
+		GameCode.Update = (game_update *)GetProcAddress(GameCode.GameCodeDLL, "GameUpdate");
+		GameCode.Sound = (game_sound *)GetProcAddress(GameCode.GameCodeDLL, "GameSoundOutput");
 	}
 	if(!(GameCode.Update && GameCode.Sound)) {
-		GameCode.Update = (GameUpdateFunction *)GameCodeNotFound;
-		GameCode.Sound = (GameSoundFunction *)GameCodeNotFound;
+		GameCode.Update = (game_update *)GameCodeNotFound;
+		GameCode.Sound = (game_sound *)GameCodeNotFound;
 	}
 	return GameCode;
 }
 
-static void UnloadGameCode(Win32GameCode *GameCode) {
+static void UnloadGameCode(win32_game_code *GameCode) {
 	if(GameCode->GameCodeDLL) {
 		bool32 DLLIsFree = FreeLibrary(GameCode->GameCodeDLL);
 		if(DLLIsFree) {
 			GameCode->GameCodeDLL = 0;
-			GameCode->Update = (GameUpdateFunction *)GameCodeNotFound;
-			GameCode->Sound = (GameSoundFunction *)GameCodeNotFound;
+			GameCode->Update = (game_update *)GameCodeNotFound;
+			GameCode->Sound = (game_sound *)GameCodeNotFound;
 		}
 	}
 }
@@ -420,7 +409,7 @@ inline rat32 GetMilisecondsElapsed(LARGE_INTEGER Start, LARGE_INTEGER End) {
 	return (rat32)((1000.0f * (End.QuadPart - Start.QuadPart)) / CountFrequency);
 }
 /* DEACTIVATED
-static void DEBUG_DrawVerticalLine(Win32BitmapBuffer *Backbuffer, int X, int Top, int Bottom, nat32 Color) {
+static void DEBUG_DrawVerticalLine(win32_bitmap_buffer *Backbuffer, int X, int Top, int Bottom, nat32 Color) {
 	
 	nat8 *Pixel = ((nat8 *)(Backbuffer->Memory) + (X * Backbuffer->BytePerPixel) + (Top * Backbuffer->Pitch));
 	
@@ -430,7 +419,7 @@ static void DEBUG_DrawVerticalLine(Win32BitmapBuffer *Backbuffer, int X, int Top
 	}
 }
 
-static void DEBUG_DisplayAudioImageSync(Win32BitmapBuffer *Backbuffer, DEBUG_SoundCursorMarkers *CursorMarkers, int CurrentMarkerIndex, int CursorMarkerArraySize, SoundOutputConfig *SoundConfig) {
+static void DEBUG_DisplayAudioImageSync(win32_bitmap_buffer *Backbuffer, DEBUG_sound_cursor_markers *CursorMarkers, int CurrentMarkerIndex, int CursorMarkerArraySize, sound_output_config *SoundConfig) {
 	#define AssertLess(DEBUG_VAR) Assert(CursorMarkers[MarkerIndex].DEBUG_VAR < (DWORD)(SoundConfig->BufferSize))
 	
 	int XPadding = 16;
@@ -530,17 +519,17 @@ static void DissectFullPath(l_string FullPath, l_string FolderPath, l_string Fil
 	}
 }
 
-static Win32ReplayBuffer *Win32GetReplayBuffer(Win32State *State, int32 Index) {
+static win32_replay_buffer *Win32GetReplayBuffer(win32_state *State, int32 Index) {
 	Assert(Index < ArrayCount(State->ReplayBuffers));
 	return &State->ReplayBuffers[Index];
 }
 
-static void Win32SetInputRecordFileName(Win32ReplayBuffer *ReplayBuffer, int32 ReplayIndex, bool32 IsInput) {
+static void Win32SetInputRecordFileName(win32_replay_buffer *ReplayBuffer, int32 ReplayIndex, bool32 IsInput) {
 	sprintf(ReplayBuffer->InputRecordFileName, "InputRecord_%d_%s", ReplayIndex, (IsInput) ? "input" : "state");
 }
 
-static void Win32BeginRecordInput(Win32State *Win32State, int32 InputIndex) {
-	Win32ReplayBuffer *ReplayBuffer = Win32GetReplayBuffer(Win32State, InputIndex);
+static void Win32BeginRecordInput(win32_state *Win32State, int32 InputIndex) {
+	win32_replay_buffer *ReplayBuffer = Win32GetReplayBuffer(Win32State, InputIndex);
 	if(!ReplayBuffer->MemoryBlock) {
 		return;
 	}
@@ -552,13 +541,13 @@ static void Win32BeginRecordInput(Win32State *Win32State, int32 InputIndex) {
 	CopyMemory(ReplayBuffer->MemoryBlock, Win32State->GameMemoryBlock, Win32State->TotalSize);
 }
 
-static void Win32EndRecordInput(Win32State *Win32State) {
+static void Win32EndRecordInput(win32_state *Win32State) {
 	CloseHandle(Win32State->InputRecordFileHandle);
 	Win32State->RecordingIndex = 0;
 }
 
-static void Win32BeginInputPlayback(Win32State *Win32State, int32 InputIndex) {
-	Win32ReplayBuffer *ReplayBuffer = Win32GetReplayBuffer(Win32State, InputIndex);
+static void Win32BeginInputPlayback(win32_state *Win32State, int32 InputIndex) {
+	win32_replay_buffer *ReplayBuffer = Win32GetReplayBuffer(Win32State, InputIndex);
 	if(!ReplayBuffer->MemoryBlock) {
 		return;
 	}
@@ -570,17 +559,17 @@ static void Win32BeginInputPlayback(Win32State *Win32State, int32 InputIndex) {
 	CopyMemory(Win32State->GameMemoryBlock, ReplayBuffer->MemoryBlock, Win32State->TotalSize);
 }
 
-static void Win32EndInputPlayback(Win32State *Win32State) {
+static void Win32EndInputPlayback(win32_state *Win32State) {
 	CloseHandle(Win32State->InputPlaybackFileHandle);
 	Win32State->PlayingIndex = 0;
 }
 
-static void Win32RecordInput(Win32State *Win32State, gamepad_input *InputToRecord) {
+static void Win32RecordInput(win32_state *Win32State, NOTEST_gamepad_input *InputToRecord) {
 	DWORD BytesWritten;
 	WriteFile(Win32State->InputRecordFileHandle, InputToRecord, sizeof(*InputToRecord), &BytesWritten, 0);
 }
 
-static void Win32PlaybackInput(Win32State *Win32State, gamepad_input *InputToPlayback) {
+static void Win32PlaybackInput(win32_state *Win32State, NOTEST_gamepad_input *InputToPlayback) {
 	DWORD BytesRead = 0;
 	if(ReadFile(Win32State->InputPlaybackFileHandle, InputToPlayback, sizeof(*InputToPlayback), &BytesRead, 0)) {
 		if(BytesRead == 0) {
@@ -620,7 +609,7 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
 			PAINTSTRUCT Paint;
 			HDC DeviceContext = BeginPaint(Window, &Paint);
 
-			ClientWindowDimension ClientWindowDimension = GetClientWindowDimension(Window);
+			client_window_dimension ClientWindowDimension = GetClientWindowDimension(Window);
 			DisplayBuffer(DeviceContext, ClientWindowDimension.Width, ClientWindowDimension.Height, GlobalBackbuffer);
 
 			EndPaint(Window, &Paint);
@@ -655,7 +644,7 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
 	return Result;
 }
 
-static void WindowMsg(GameKeyboardState KeyInput, gamepad_input *input_, Win32State *Win32State) {
+static void WindowMsg(game_keyboard_state KeyInput, NOTEST_gamepad_input *Input, win32_state *Win32State) {
 	MSG Message;
 	while(PeekMessage(&Message, 0, 0, 0, PM_REMOVE)) {
 		// Message handling
@@ -666,7 +655,7 @@ static void WindowMsg(GameKeyboardState KeyInput, gamepad_input *input_, Win32St
 				KeyInput.WasPressed = ((Message.lParam >> 30) & 1);
 				KeyInput.IsPressed = !((Message.lParam >> 31) & 1);
 				
-				gamepad_controller_input *KeyboardController = &input_->gamepad_controller[0];
+				NOTEST_gamepad_controller_input *KeyboardController = &Input->NOTEST_GamepadController[0];
 				
 				if(KeyInput.WasPressed != KeyInput.IsPressed) {
 					switch(KeyInput.VirtualKeycode) {
@@ -719,7 +708,7 @@ static void WindowMsg(GameKeyboardState KeyInput, gamepad_input *input_, Win32St
 									}
 								}else {
 									Win32EndInputPlayback(Win32State);
-									ClearInput(input_);
+									ClearInput(Input);
 								}
 							}
 						}break;
@@ -809,7 +798,7 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	ConcatString(EXEFolderPath, GameCodeTempDLLFileName, GameCodeTempDLLFilePath);
 	
 	// Load the game.
-	Win32GameCode Game = LoadGameCode(GameCodeDLLFilePath, GameCodeTempDLLFilePath);
+	win32_game_code Game = LoadGameCode(GameCodeDLLFilePath, GameCodeTempDLLFilePath);
 
 	// Performance counter.
 	LARGE_INTEGER PerformanceFrequency;
@@ -832,9 +821,9 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	bool32 SleepIsPrecise = (timeBeginPeriod(TargetSchedulerGranularity) == TIMERR_NOERROR);
 	
 	// Memory setup.
-	Win32State Win32State = {};
+	win32_state Win32State = {};
 	LPVOID BaseAddress = (LPVOID)(2 TB); // TODO: Remove on final build.
-	GameMemory GameMemory = {};
+	game_memory GameMemory = {};
 	GameMemory.PermanentSize = 64 MB;
 	GameMemory.VolatileSize = 512 MB;
 	Win32State.TotalSize = GameMemory.PermanentSize + GameMemory.VolatileSize;
@@ -842,13 +831,15 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	GameMemory.PermanentPtr = Win32State.GameMemoryBlock;
 	GameMemory.VolatilePtr = ((nat8 *)GameMemory.PermanentPtr + GameMemory.PermanentSize);
 	
+	GameMemory.TimeToUpdateInMS = TargetMSPerFrame;
+	
 	GameMemory.DEBUG_ReadFile = DEBUG_ReadFile;
 	GameMemory.DEBUG_WriteFile = DEBUG_WriteFile;
 	GameMemory.DEBUG_FreeFileMemory = DEBUG_FreeFileMemory;
 	
 	// Replay setup.
 	for(int ReplayIndex = 0; ReplayIndex < ArrayCount(Win32State.ReplayBuffers); ReplayIndex++) {
-		Win32ReplayBuffer *ReplayBuffer = &Win32State.ReplayBuffers[ReplayIndex];
+		win32_replay_buffer *ReplayBuffer = &Win32State.ReplayBuffers[ReplayIndex];
 		Win32SetInputRecordFileName(ReplayBuffer, ReplayIndex, false);
 		ReplayBuffer->FileHandle = CreateFile(ReplayBuffer->InputRecordFileName, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
 		
@@ -865,11 +856,11 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	Win32State.InputRecordFileName = "InputRecord.out"; // TODO: Find a way to conform string of chars within the array types.
 	
 	// Render setup.
-	ResizeDIBSection(&GlobalBackbuffer, 1280, 720);
+	ResizeDIBSection(&GlobalBackbuffer, 960, 540);
 	ShowWindow(HandmadeHeroWindow, ComandShow);
 
 	// Sound setup.
-	SoundOutputConfig SoundConfig = {};
+	sound_output_config SoundConfig = {};
 	SoundConfig.SamplePerSeconds = 48000;
 	SoundConfig.BytesPerSample = sizeof(int16) * 2;
 	SoundConfig.BytesPerSeconds = SoundConfig.SamplePerSeconds * SoundConfig.BytesPerSample; // 192000 bytes
@@ -894,11 +885,11 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	// Input setup.
 	LoadXInputLib();
 
-	GameKeyboardState KeyInput = {};
+	game_keyboard_state KeyInput = {};
 	
-	gamepad_input input_[2] = {0, 0};
-	gamepad_input *new_input = &input_[0];
-	gamepad_input *old_input = &input_[1];
+	NOTEST_gamepad_input NOTEST_Input[2] = {0, 0};
+	NOTEST_gamepad_input *NOTEST_NewInput = &NOTEST_Input[0];
+	NOTEST_gamepad_input *NOTEST_OldInput = &NOTEST_Input[1];
 	
 	// Allocation safety check (perhaps put memory allocation here?).
 	if(SoundBufferPointer && GameMemory.PermanentPtr && GameMemory.VolatilePtr) {
@@ -907,10 +898,10 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		// TODO: ERROR CATCH?
 	}
 	
-	ThreadContext Thread = {};
+	PH_thread_context Thread = {};
 	
 	int DEBUG_MarkerIndex = 0;
-	DEBUG_SoundCursorMarkers DEBUG_LastSCMarkers[30] = {};
+	DEBUG_sound_cursor_markers DEBUG_LastSCMarkers[30] = {};
 	
 	#pragma region RUNNING
 	// While loop controled by a bool to keep the program running, because `PeekMessage` gets outta the loop when there are no messages.
@@ -922,85 +913,87 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 			Game = LoadGameCode(GameCodeDLLFilePath, GameCodeTempDLLFilePath);
 		}
 		
-		gamepad_controller_input *NewKeyboardController = &new_input->gamepad_controller[0];
-		gamepad_controller_input *OldKeyboardController = &old_input->gamepad_controller[0];
+		NOTEST_gamepad_controller_input *NewKeyboardController = &NOTEST_NewInput->NOTEST_GamepadController[0];
+		NOTEST_gamepad_controller_input *OldKeyboardController = &NOTEST_OldInput->NOTEST_GamepadController[0];
 		*NewKeyboardController = {};
 		NewKeyboardController->IsConnected = true;
 		for(int32 ButtonIndex = 0; ButtonIndex < ArrayCount(NewKeyboardController->GamepadButton); ButtonIndex++) {
 			NewKeyboardController->GamepadButton[ButtonIndex].EndedDown = OldKeyboardController->GamepadButton[ButtonIndex].EndedDown;
 		}
 		
-		WindowMsg(KeyInput, new_input, &Win32State);
+		WindowMsg(KeyInput, NOTEST_NewInput, &Win32State);
 		
 		// TODO: Make a more robust mouse support.
 		POINT MousePos = {};
 		GetCursorPos(&MousePos);
 		ScreenToClient(HandmadeHeroWindow, &MousePos);
-		new_input->MouseX = MousePos.x;
-		new_input->MouseY = MousePos.y;
-		ProcessKeyboardButton(&new_input->MouseButtons[0], (GetKeyState(VK_LBUTTON) >> 15) & 1);
-		ProcessKeyboardButton(&new_input->MouseButtons[1], (GetKeyState(VK_RBUTTON) >> 15) & 1);
-		ProcessKeyboardButton(&new_input->MouseButtons[2], (GetKeyState(VK_MBUTTON) >> 15) & 1);
-		ProcessKeyboardButton(&new_input->MouseButtons[3], (GetKeyState(VK_XBUTTON1) >> 15) & 1);
-		ProcessKeyboardButton(&new_input->MouseButtons[4], (GetKeyState(VK_XBUTTON2) >> 15) & 1);
+		NOTEST_NewInput->MouseX = MousePos.x;
+		NOTEST_NewInput->MouseY = MousePos.y;
+		ProcessKeyboardButton(&NOTEST_NewInput->MouseButtons[0], (GetKeyState(VK_LBUTTON) >> 15) & 1);
+		ProcessKeyboardButton(&NOTEST_NewInput->MouseButtons[1], (GetKeyState(VK_RBUTTON) >> 15) & 1);
+		ProcessKeyboardButton(&NOTEST_NewInput->MouseButtons[2], (GetKeyState(VK_MBUTTON) >> 15) & 1);
+		ProcessKeyboardButton(&NOTEST_NewInput->MouseButtons[3], (GetKeyState(VK_XBUTTON1) >> 15) & 1);
+		ProcessKeyboardButton(&NOTEST_NewInput->MouseButtons[4], (GetKeyState(VK_XBUTTON2) >> 15) & 1);
 		
-		nat32 max_controller_count = XUSER_MAX_COUNT;
-		if(max_controller_count > ArrayCount(new_input->gamepad_controller) - 1) {
-			max_controller_count = ArrayCount(new_input->gamepad_controller) - 1;
+		nat32 MaxControllerCount = XUSER_MAX_COUNT;
+		if(MaxControllerCount > ArrayCount(NOTEST_NewInput->NOTEST_GamepadController) - 1) {
+			MaxControllerCount = ArrayCount(NOTEST_NewInput->NOTEST_GamepadController) - 1;
 		}
-		for(DWORD controller_index = 0; controller_index < max_controller_count; controller_index++) {
-			XINPUT_STATE controller_state;
-			DWORD TrueControllerIndex = controller_index + 1;
-			gamepad_controller_input *new_controller = GetController(new_input, TrueControllerIndex);
-			gamepad_controller_input *old_controller = GetController(old_input, TrueControllerIndex);
-
-			if(XInputGetState(controller_index, &controller_state) == ERROR_SUCCESS) {
+		for(DWORD ControllerIndex = 0; ControllerIndex < MaxControllerCount; ControllerIndex++) {
+			XINPUT_STATE NOTEST_ControllerState;
+			DWORD TrueControllerIndex = ControllerIndex + 1;
+			NOTEST_gamepad_controller_input *NOTEST_NewController = GetController(NOTEST_NewInput, TrueControllerIndex);
+			NOTEST_gamepad_controller_input *NOTEST_OldController = GetController(NOTEST_OldInput, TrueControllerIndex);
+			
+			if(XInputGetState(ControllerIndex, &NOTEST_ControllerState) == ERROR_SUCCESS) {
+				#pragma region UNTESTED CODE
 				// Colntroller connected.
-				new_controller->IsConnected = true;
-				new_controller->is_analog = old_controller->is_analog;
+				NOTEST_NewController->IsConnected = true;
+				NOTEST_NewController->NOTEST_IsAnalog = NOTEST_OldController->NOTEST_IsAnalog;
 				// Controller input collection.
-				XINPUT_GAMEPAD *gamepad_state = &controller_state.Gamepad;
+				XINPUT_GAMEPAD *NOTEST_GamepadState = &NOTEST_ControllerState.Gamepad;
 				
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_DPAD_UP, &old_controller->DpadUp, &new_controller->DpadUp);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_DPAD_LEFT, &old_controller->DpadLeft, &new_controller->DpadLeft);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_DPAD_DOWN, &old_controller->DpadDown, &new_controller->DpadDown);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_DPAD_RIGHT, &old_controller->DpadRight, &new_controller->DpadRight);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_A, &old_controller->AButton, &new_controller->AButton);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_B, &old_controller->BButton, &new_controller->BButton);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_X, &old_controller->XButton, &new_controller->XButton);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_Y, &old_controller->YButton, &new_controller->YButton);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_LEFT_SHOULDER, &old_controller->LeftShoulder, &new_controller->LeftShoulder);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_RIGHT_SHOULDER, &old_controller->RightShoulder, &new_controller->RightShoulder);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_START, &old_controller->StartButton, &new_controller->StartButton);
-				process_digital_button(gamepad_state->wButtons, XINPUT_GAMEPAD_BACK, &old_controller->SelectButton, &new_controller->SelectButton);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_DPAD_UP, &NOTEST_OldController->DpadUp, &NOTEST_NewController->DpadUp);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_DPAD_LEFT, &NOTEST_OldController->DpadLeft, &NOTEST_NewController->DpadLeft);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_DPAD_DOWN, &NOTEST_OldController->DpadDown, &NOTEST_NewController->DpadDown);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_DPAD_RIGHT, &NOTEST_OldController->DpadRight, &NOTEST_NewController->DpadRight);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_A, &NOTEST_OldController->AButton, &NOTEST_NewController->AButton);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_B, &NOTEST_OldController->BButton, &NOTEST_NewController->BButton);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_X, &NOTEST_OldController->XButton, &NOTEST_NewController->XButton);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_Y, &NOTEST_OldController->YButton, &NOTEST_NewController->YButton);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_LEFT_SHOULDER, &NOTEST_OldController->LeftShoulder, &NOTEST_NewController->LeftShoulder);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_RIGHT_SHOULDER, &NOTEST_OldController->RightShoulder, &NOTEST_NewController->RightShoulder);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_START, &NOTEST_OldController->StartButton, &NOTEST_NewController->StartButton);
+				NOTEST_ProcessDigitalButton(NOTEST_GamepadState->wButtons, XINPUT_GAMEPAD_BACK, &NOTEST_OldController->SelectButton, &NOTEST_NewController->SelectButton);
 				
-				new_controller->is_analog = true;
+				NOTEST_NewController->NOTEST_IsAnalog = true;
 				// TODO: Confirm round dead zone, and prepare to do a vectoring algorithm if so.
-				new_controller->left_stick_average_x = process_analogic_stick(gamepad_state->sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-				new_controller->left_stick_average_y = process_analogic_stick(gamepad_state->sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
-				new_controller->right_stick_average_x = process_analogic_stick(gamepad_state->sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
-				new_controller->right_stick_average_y = process_analogic_stick(gamepad_state->sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+				NOTEST_NewController->NOTEST_LStickAverageX = NOTEST_ProcessAnalogicStick(NOTEST_GamepadState->sThumbLX, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+				NOTEST_NewController->NOTEST_LStickAverageY = NOTEST_ProcessAnalogicStick(NOTEST_GamepadState->sThumbLY, XINPUT_GAMEPAD_LEFT_THUMB_DEADZONE);
+				NOTEST_NewController->NOTEST_RStickAverageX = NOTEST_ProcessAnalogicStick(NOTEST_GamepadState->sThumbRX, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
+				NOTEST_NewController->NOTEST_RStickAverageY = NOTEST_ProcessAnalogicStick(NOTEST_GamepadState->sThumbRY, XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE);
 				
-				rat32 stick_action_threshold = 0.6f;
+				rat32 NOTEST_StickActionThreshold = 0.6f;
 				
-				process_digital_button((new_controller->left_stick_average_y > stick_action_threshold) ? 1 : 0, 1, &old_controller->LeftStickUp, &new_controller->LeftStickUp);
-				process_digital_button((new_controller->left_stick_average_x < -stick_action_threshold) ? 1 : 0, 1, &old_controller->LeftStickLeft, &new_controller->LeftStickLeft);
-				process_digital_button((new_controller->left_stick_average_y < -stick_action_threshold) ? 1 : 0, 1, &old_controller->LeftStickDown, &new_controller->LeftStickDown);
-				process_digital_button((new_controller->left_stick_average_x > stick_action_threshold) ? 1 : 0, 1, &old_controller->LeftStickRight, &new_controller->LeftStickRight);
+				NOTEST_ProcessDigitalButton((NOTEST_NewController->NOTEST_LStickAverageY > NOTEST_StickActionThreshold) ? 1 : 0, 1, &NOTEST_OldController->LeftStickUp, &NOTEST_NewController->LeftStickUp);
+				NOTEST_ProcessDigitalButton((NOTEST_NewController->NOTEST_LStickAverageX < -NOTEST_StickActionThreshold) ? 1 : 0, 1, &NOTEST_OldController->LeftStickLeft, &NOTEST_NewController->LeftStickLeft);
+				NOTEST_ProcessDigitalButton((NOTEST_NewController->NOTEST_LStickAverageY < -NOTEST_StickActionThreshold) ? 1 : 0, 1, &NOTEST_OldController->LeftStickDown, &NOTEST_NewController->LeftStickDown);
+				NOTEST_ProcessDigitalButton((NOTEST_NewController->NOTEST_LStickAverageX > NOTEST_StickActionThreshold) ? 1 : 0, 1, &NOTEST_OldController->LeftStickRight, &NOTEST_NewController->LeftStickRight);
 				
 				/*
 				NOTE: Casey has a strat for the systematic design of the game.
 				DPad and analogic stick relates to the same thing, so DPad should deactivate the analogic state and let a smoothing algorithm to be performed. So the analogic state should not be active until the analogic is in use.
 				The problem the consideration for purely control gameplay, with Casey passing actions, but i pass buttons instead.
 				*/
+				#pragma endregion
 			}else {
 				// Controller not connected or error.
-				new_controller->IsConnected = false;
+				NOTEST_NewController->IsConnected = false;
 			}
 		}
 		
 		if(!DEBUG_GlobalPause) {
-		BitmapBuffer GameBuffer = {};
+		bitmap_buffer GameBuffer = {};
 		GameBuffer.Memory = GlobalBackbuffer.Memory;
 		GameBuffer.Width = GlobalBackbuffer.Width;
 		GameBuffer.Height = GlobalBackbuffer.Height;
@@ -1008,13 +1001,13 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		GameBuffer.Pitch = GlobalBackbuffer.Pitch;
 		
 		if(Win32State.RecordingIndex) {
-			Win32RecordInput(&Win32State, new_input);
+			Win32RecordInput(&Win32State, NOTEST_NewInput);
 		}
 		if(Win32State.PlayingIndex) {
-			Win32PlaybackInput(&Win32State, new_input);
+			Win32PlaybackInput(&Win32State, NOTEST_NewInput);
 		}
 		
-		Game.Update(&Thread, &GameMemory, &GameBuffer, &KeyInput, new_input);
+		Game.Update(&Thread, &GameMemory, &GameBuffer, &KeyInput, NOTEST_NewInput);
 		
 		/* NOTE:
 		SOUND BUFFER PLAN:
@@ -1095,7 +1088,7 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		rat32 DEBUG_SoundLatency = ((DEBUG_CursorDifference / (rat32)(SoundConfig.BytesPerSeconds)) * 1000.0f);
 		int32 DEBUG_SampleLatency = (int32)(DEBUG_CursorDifference / (rat32)(SoundConfig.BytesPerSample));
 		
-		SoundBuffer GameSoundBuffer = {};
+		sound_buffer GameSoundBuffer = {};
 		GameSoundBuffer.SamplesPerSecond = SoundConfig.SamplePerSeconds;
 		GameSoundBuffer.SampleCount = WriteRegionLength / SoundConfig.BytesPerSample;
 		GameSoundBuffer.SampleOut = SoundBufferPointer;
@@ -1126,7 +1119,7 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		LastCount = GetSystemTimeStamp();
 		rat32 FPS = 1.0f / (TotalTimeElapsedInMiliseconds / 1000.0f);
 		
-		ClientWindowDimension ClientWindowDimension = GetClientWindowDimension(HandmadeHeroWindow);
+		client_window_dimension ClientWindowDimension = GetClientWindowDimension(HandmadeHeroWindow);
 		int DEBUG_CurrentMarkerIndex = DEBUG_MarkerIndex - 1; // This is wrong for the index zero.
 		// DEBUG_DisplayAudioImageSync(&GlobalBackbuffer, DEBUG_LastSCMarkers, DEBUG_CurrentMarkerIndex, ArrayCount(DEBUG_LastSCMarkers), &SoundConfig);
 		DisplayBuffer(DeviceContext, ClientWindowDimension.Width, ClientWindowDimension.Height, GlobalBackbuffer);
@@ -1148,9 +1141,9 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 			SoundConfig.SoundIsPlaying = true;
 		}
 		
-		gamepad_input *temp_ = new_input;
-		new_input = old_input;
-		old_input = temp_;
+		NOTEST_gamepad_input *Temp = NOTEST_NewInput;
+		NOTEST_NewInput = NOTEST_OldInput;
+		NOTEST_OldInput = Temp;
 
 		// END PROCESS ########################################################################################
 
@@ -1162,8 +1155,8 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		LastCycleCount = EndCycleCount;
 		}
 	}
+	#pragma endregion
 	timeEndPeriod(TargetSchedulerGranularity);
 	return 0;
 }
-#pragma endregion
 #pragma endregion

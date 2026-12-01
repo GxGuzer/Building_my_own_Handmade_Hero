@@ -38,31 +38,29 @@ typedef char xl_string[1024];
 
 #define ArrayCount(Array) (sizeof(Array) / sizeof((Array)[0]))
 
-#define StringLength(String) ArrayCount(String)
-
 nat32 Truncate64bitsTo32bits(nat64 UInt64) {
 	Assert(UInt64 <= 0xFFFFFFFF);
 	return (nat32)UInt64;
 }
 
-struct RenderState {
+struct render_state {
 	int32 XOffset;
 	int32 YOffset;
 	int32 Speed;
 };
 
-struct SoundState {
+struct sound_state {
 	int32 ToneHertz;
 	nat16 ToneVolume;
 	rat32 T;
 };
 
-struct GameState {
-	RenderState Render;
-	SoundState Sound;
+struct game_state {
+	render_state Render;
+	sound_state Sound;
 };
 
-struct SoundBuffer {
+struct sound_buffer {
 	int32 SamplesPerSecond;
 	int32 SampleCount;
 	int16 *SampleOut;
@@ -71,7 +69,7 @@ struct SoundBuffer {
 	bool32 ReadyToWrite;
 };
 
-struct BitmapBuffer {
+struct bitmap_buffer {
 	void *Memory;
 	int32 Width;
 	int32 Height;
@@ -79,79 +77,79 @@ struct BitmapBuffer {
 	int32 Pitch;
 };
 
-struct GameKeyboardState {
+struct game_keyboard_state {
 	nat32 VirtualKeycode;
 	bool32 WithAlt;
 	bool32 WasPressed;
 	bool32 IsPressed;
 };
 
-struct GamepadButtonState {
+struct gamepad_button_state {
 	int32 TransitionCount;
 	bool32 EndedDown;
 };
 
-struct gamepad_controller_input {
+struct NOTEST_gamepad_controller_input {
 	union {
-		GamepadButtonState GamepadButton[20];
+		gamepad_button_state GamepadButton[20];
 		struct {
-			GamepadButtonState StartButton;
-			GamepadButtonState SelectButton;
-			GamepadButtonState DpadUp;
-			GamepadButtonState DpadLeft;
-			GamepadButtonState DpadDown;
-			GamepadButtonState DpadRight;
-			GamepadButtonState AButton;
-			GamepadButtonState BButton;
-			GamepadButtonState XButton;
-			GamepadButtonState YButton;
-			GamepadButtonState LeftShoulder;
-			GamepadButtonState RightShoulder;
-			GamepadButtonState LeftStickUp;
-			GamepadButtonState LeftStickLeft;
-			GamepadButtonState LeftStickDown;
-			GamepadButtonState LeftStickRight;
-			GamepadButtonState RightStickUp;
-			GamepadButtonState RightStickLeft;
-			GamepadButtonState RightStickDown;
-			GamepadButtonState RightStickRight;
+			gamepad_button_state StartButton;
+			gamepad_button_state SelectButton;
+			gamepad_button_state DpadUp;
+			gamepad_button_state DpadLeft;
+			gamepad_button_state DpadDown;
+			gamepad_button_state DpadRight;
+			gamepad_button_state AButton;
+			gamepad_button_state BButton;
+			gamepad_button_state XButton;
+			gamepad_button_state YButton;
+			gamepad_button_state LeftShoulder;
+			gamepad_button_state RightShoulder;
+			gamepad_button_state LeftStickUp;
+			gamepad_button_state LeftStickLeft;
+			gamepad_button_state LeftStickDown;
+			gamepad_button_state LeftStickRight;
+			gamepad_button_state RightStickUp;
+			gamepad_button_state RightStickLeft;
+			gamepad_button_state RightStickDown;
+			gamepad_button_state RightStickRight;
 			
 			// All buttons must be above Terminator.
 			
-			GamepadButtonState Terminator;
+			gamepad_button_state Terminator;
 		};
 	};
 	
 	bool32 IsConnected;
-	bool32 is_analog;
+	bool32 NOTEST_IsAnalog;
 	
-	rat32 left_stick_average_x;
-	rat32 left_stick_average_y;
-	rat32 right_stick_average_x;
-	rat32 right_stick_average_y;
+	rat32 NOTEST_LStickAverageX;
+	rat32 NOTEST_LStickAverageY;
+	rat32 NOTEST_RStickAverageX;
+	rat32 NOTEST_RStickAverageY;
 
-	int8 left_trigger;
-	int8 right_trigger;
+	int8 NOTEST_LTrigger;
+	int8 NOTEST_RTrigger;
 };
 
-struct gamepad_input {
-	GamepadButtonState MouseButtons[5];
+struct NOTEST_gamepad_input {
+	gamepad_button_state MouseButtons[5];
 	int32 MouseX;
 	int32 MouseY;
 	int32 Wheel;
 	
-	gamepad_controller_input gamepad_controller[5];
+	NOTEST_gamepad_controller_input NOTEST_GamepadController[5];
 };
 
-inline gamepad_controller_input *GetController(gamepad_input *GamepadInput, int32 GamepadIndex) {
-	Assert(GamepadIndex < ArrayCount(GamepadInput->gamepad_controller));
-	return &GamepadInput->gamepad_controller[GamepadIndex];
+inline NOTEST_gamepad_controller_input *GetController(NOTEST_gamepad_input *GamepadInput, int32 GamepadIndex) {
+	Assert(GamepadIndex < ArrayCount(GamepadInput->NOTEST_GamepadController));
+	return &GamepadInput->NOTEST_GamepadController[GamepadIndex];
 }
 
 #pragma region OS to Game
 // TODO: Put here things that are retrieved from the OS.
 
-struct ThreadContext {
+struct PH_thread_context {
 	int32 Placeholder; // NOTE: For future use on multi-threading.
 };
 
@@ -159,24 +157,26 @@ struct ThreadContext {
 IMPORTANT: These functions aren't protective and should not be present on the end code.
 For example, the write may be interrupted mid writing thus leading to a corrupt file.
 */
-struct DEBUG_FileRead {
+struct DEBUG_file_read {
 	nat32 FileSize;
 	void *FileContent;
 };
-typedef DEBUG_FileRead DEBUG_ReadFileFunction(char *FileName);
-typedef bool32 DEBUG_WriteFileFunction(char *FileName, nat32 MemorySize, void *Memory);
-typedef void DEBUG_FreeFileMemoryFunction(void *Memory);
+typedef DEBUG_file_read DEBUG_read_file(char *FileName);
+typedef bool32 DEBUG_write_file(char *FileName, nat32 MemorySize, void *Memory);
+typedef void DEBUG_free_file_memory(void *Memory);
 
-struct GameMemory {
+struct game_memory {
 	bool32 Initialized;
 	nat64 PermanentSize;
 	void *PermanentPtr; // Memory is required to be initialized to zero, it must be done if the platform layer doesn't do it.
 	nat64 VolatileSize;
 	void *VolatilePtr;
 	
-	DEBUG_ReadFileFunction *DEBUG_ReadFile;
-	DEBUG_WriteFileFunction *DEBUG_WriteFile;
-	DEBUG_FreeFileMemoryFunction *DEBUG_FreeFileMemory;
+	rat32 TimeToUpdateInMS;
+	
+	DEBUG_read_file *DEBUG_ReadFile;
+	DEBUG_write_file *DEBUG_WriteFile;
+	DEBUG_free_file_memory *DEBUG_FreeFileMemory;
 };
 #pragma endregion
 
@@ -188,7 +188,7 @@ void GameCodeNotFound() {
 	return;
 }
 
-typedef void GameUpdateFunction(ThreadContext *Thread, GameMemory *Memory, BitmapBuffer *Buffer, GameKeyboardState *KeyState, gamepad_input *input_);
+typedef void game_update(PH_thread_context *Thread, game_memory *Memory, bitmap_buffer *Buffer, game_keyboard_state *KeyState, NOTEST_gamepad_input *input_);
 
-typedef void GameSoundFunction(ThreadContext *Thread, GameMemory *Memory, SoundBuffer *Buffer);
+typedef void game_sound(PH_thread_context *Thread, game_memory *Memory, sound_buffer *Buffer);
 #pragma endregion

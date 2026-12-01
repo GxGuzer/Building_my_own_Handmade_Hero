@@ -11,7 +11,7 @@ OutputDebugString(StringBuffer);
 sprintf(StringBuffer, "Frame time: %.03fms\nPC: %u WC: %u Lock: %u Length: %u\nLatency: %.03fms SD: %d\n---\n", TotalTimeElapsedInMiliseconds, SoundPlayCursor, SoundWriteCursor, WriteRegionOffset, WriteRegionLength, DEBUG_SoundLatency, DEBUG_SampleLatency); \
 OutputDebugString(StringBuffer);
 
-struct Win32BitmapBuffer {
+struct win32_bitmap_buffer {
 	BITMAPINFO Info;
 	void *Memory;
 	int32 Width;
@@ -20,14 +20,14 @@ struct Win32BitmapBuffer {
 	int32 Pitch;
 };
 
-struct ClientWindowDimension {
+struct client_window_dimension {
 	int32 Width;
 	int32 Height;
 };
 
-typedef HRESULT WINAPI MyDirectSoundCreateFunction(LPCGUID pcGuidDevice, LPDIRECTSOUND *ppDS, LPUNKNOWN pUnkOuter);
+typedef HRESULT WINAPI my_direct_sound_create(LPCGUID pcGuidDevice, LPDIRECTSOUND *ppDS, LPUNKNOWN pUnkOuter);
 
-struct SoundOutputConfig {
+struct sound_output_config {
 	int32 SamplePerSeconds;
 	int32 BytesPerSample;
 	int32 BytesPerSeconds;
@@ -43,7 +43,7 @@ struct SoundOutputConfig {
 	bool32 SoundIsPlaying;
 };
 
-struct DEBUG_SoundCursorMarkers {
+struct DEBUG_sound_cursor_markers {
 	DWORD DEBUG_OutputPlayCursor;
 	DWORD DEBUG_OutputWriteCursor;
 	DWORD DEBUG_OffsetLocked;
@@ -53,24 +53,24 @@ struct DEBUG_SoundCursorMarkers {
 	DWORD DEBUG_FlipWriteCursor;
 };
 
-struct Win32GameCode {
+struct win32_game_code {
 	HMODULE GameCodeDLL;
-	GameUpdateFunction *Update;
-	GameSoundFunction *Sound;
+	game_update *Update;
+	game_sound *Sound;
 	FILETIME LastWriteTime;
 };
 
-struct Win32ReplayBuffer {
+struct win32_replay_buffer {
 	HANDLE FileHandle;
 	HANDLE FileMap;
 	l_string InputRecordFileName;
 	void *MemoryBlock;
 };
 
-struct Win32State {
+struct win32_state {
 	nat64 TotalSize;
 	void *GameMemoryBlock;
-	Win32ReplayBuffer ReplayBuffers[4];
+	win32_replay_buffer ReplayBuffers[4];
 	
 	char *InputRecordFileName;
 	HANDLE InputRecordFileHandle;

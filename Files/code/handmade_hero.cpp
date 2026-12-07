@@ -1,7 +1,15 @@
 #include "handmade.h"
 
-inline int32 Rat32_Round_Int32(rat32 Rat32) {
+static inline int32 Rat32_Round_Int32(rat32 Rat32) {
 	return (int32)(Rat32 + 0.5f);
+}
+
+static inline nat32 PackColor(color Color) {
+	Assert(Color.Red >= 0.0f && Color.Red <= 1.0f); // NOTE: Clip the maximum or modulate?
+	Assert(Color.Green >= 0.0f && Color.Green <= 1.0f);
+	Assert(Color.Blue >= 0.0f && Color.Blue <= 1.0f);
+	nat32 ColorPack = ((Rat32_Round_Int32(Color.Red * 255.0f) << 16) | (Rat32_Round_Int32(Color.Green * 255.0f) << 8) | Rat32_Round_Int32(Color.Blue * 255.0f));
+	return ColorPack;
 }
 
 void SineOutput(sound_buffer *SoundBuffer, int32 ToneHertz, nat16 ToneVolume, rat32 *T) {
@@ -43,7 +51,7 @@ void RenderGrad(bitmap_buffer *Buffer, int32 XOffset, int32 YOffset) {
 	}
 }
 
-void DrawRectangle(bitmap_buffer *Buffer, rat32 XCoord, rat32 YCoord, rat32 Width, rat32 Height, nat32 Color) {
+void DrawRectangle(bitmap_buffer *Buffer, rat32 XCoord, rat32 YCoord, rat32 Width, rat32 Height, color Color) {
 	int32 XMin = Rat32_Round_Int32(XCoord);
 	int32 XMax = Rat32_Round_Int32(XCoord + Width);
 	int32 YMin = Rat32_Round_Int32(YCoord);
@@ -64,40 +72,168 @@ void DrawRectangle(bitmap_buffer *Buffer, rat32 XCoord, rat32 YCoord, rat32 Widt
 		YMax = Buffer->Height;
 	}
 	
+	nat32 ColorPack = PackColor(Color);
+	
 	nat8 *Row = (nat8 *)(Buffer->Memory) + (YMin * Buffer->Pitch);
 	for(int32 Y = YMin; Y < YMax; Y++) {
 		nat32 *Pixel = (nat32 *)(Row) + XMin;
 		for(int32 X = XMin; X < XMax; X++) {
-			*Pixel = Color;
+			*Pixel = ColorPack;
 			Pixel++;
 		}
 		Row += Buffer->Pitch;
 	}
 }
 
-extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitmap_buffer *Buffer, game_keyboard_state *KeyState, NOTEST_gamepad_input *input_) {
+extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitmap_buffer *Buffer, game_keyboard_state *KeyState, NOTEST_gamepad_input *Input) {
 	Assert(sizeof(game_state) <= Memory->PermanentSize);
-	Assert((&input_->NOTEST_GamepadController[0].Terminator - &input_->NOTEST_GamepadController[0].GamepadButton[0]) == ArrayCount(input_->NOTEST_GamepadController[0].GamepadButton));
-
+	Assert((&Input->NOTEST_GamepadController[0].Terminator - &Input->NOTEST_GamepadController[0].GamepadButton[0]) == ArrayCount(Input->NOTEST_GamepadController[0].GamepadButton));
+	
 	game_state *State = (game_state *)Memory->PermanentPtr;
 	if(!Memory->Initialized) {
+		State->PlayerX = 0;
+		State->PlayerY = 0;
 		Memory->Initialized = true;
 	}
 	
-	for(int32 ControllerIndex = 0; ControllerIndex < ArrayCount(input_->NOTEST_GamepadController); ControllerIndex++) {
-		NOTEST_gamepad_controller_input *CurrentController = GetController(input_, ControllerIndex);
+	#define TileColumns 17
+	#define TileRows 9
+	rat32 TileTopOffset = 0.0f;
+	rat32 TileLeftOffset = -30.0f;
+	rat32 TileWidth = 60.0f;
+	rat32 TileHeight = 60.0f;
+	
+	nat32 TileMap[TileRows][TileColumns] = {
+		{1, 1, 1, 1,  1, 1, 1, 1,  0,  1, 1, 1, 1,  1, 1, 1, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 1, 0,  0, 1, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{0, 0, 1, 1,  1, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 0},
+		{1, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 1, 1, 1,  1, 1, 1, 1,  0,  1, 1, 1, 1,  1, 1, 1, 1}
+	};
+	
+	static bool32 PlayerInit = false;
+	if(!PlayerInit) {
+		State->PlayerX = (TileWidth * 1.125f) + TileLeftOffset;
+		State->PlayerY = (TileHeight * 1.125f) + TileTopOffset;
+		PlayerInit = true;
+	}
+	rat32 PlayerWidth = TileWidth * 0.75f;
+	rat32 PlayerHeight = TileHeight * 0.75f;
+	
+	/* BASIC PIXEL COLLISION CHECKER (it only works in pixels/frame speeds)
+	int32 PlayerCurrentLeftColumnIndex = (int32)((State->PlayerX - TileLeftOffset) / TileWidth);
+	int32 PlayerCurrentRightColumnIndex = (int32)((State->PlayerX + PlayerWidth - TileLeftOffset) / TileWidth);
+	int32 PlayerCurrentTopRowIndex = (int32)((State->PlayerY - TileTopOffset) / TileHeight);
+	int32 PlayerCurrentBottomRowIndex = (int32)((State->PlayerY + PlayerHeight - TileTopOffset) / TileHeight);
+	
+	int32 PlayerColumnIndexToTheLeft = PlayerCurrentLeftColumnIndex - 1;
+	int32 PlayerColumnIndexToTheRight = PlayerCurrentRightColumnIndex + 1;
+	int32 PlayerRowIndexUpwards = PlayerCurrentTopRowIndex - 1;
+	int32 PlayerRowIndexDownwards = PlayerCurrentBottomRowIndex + 1;
+	
+	bool32 CanGoLeft = false;
+	if(PlayerColumnIndexToTheLeft >= 0 && PlayerColumnIndexToTheLeft < ArrayCount(TileMap[0])) {
+		if(TileMap[PlayerCurrentTopRowIndex][PlayerColumnIndexToTheLeft] == 1 || TileMap[PlayerCurrentBottomRowIndex][PlayerColumnIndexToTheLeft] == 1) {
+			rat32 TileColumnX = (PlayerColumnIndexToTheLeft * TileWidth) + TileHeight + TileLeftOffset;
+			if((State->PlayerX - 1) > TileColumnX) {
+				CanGoLeft = true;
+			}
+		}else {
+			CanGoLeft = true;
+		}
+	}
+	
+	bool32 CanGoRight = false;
+	if(PlayerColumnIndexToTheRight >= 0 && PlayerColumnIndexToTheRight < ArrayCount(TileMap[0])) {
+		if(TileMap[PlayerCurrentTopRowIndex][PlayerColumnIndexToTheRight] == 1 || TileMap[PlayerCurrentBottomRowIndex][PlayerColumnIndexToTheRight] == 1) {
+			rat32 TileColumnX = (PlayerColumnIndexToTheRight * TileWidth) + TileLeftOffset;
+			if((State->PlayerX + PlayerWidth + 1) < TileColumnX) {
+				CanGoRight = true;
+			}
+		}else {
+			CanGoRight = true;
+		}
+	}
+	
+	bool32 CanGoUp = false;
+	if(PlayerRowIndexUpwards >= 0 && PlayerRowIndexUpwards < ArrayCount(TileMap)) {
+		if(TileMap[PlayerRowIndexUpwards][PlayerCurrentLeftColumnIndex] == 1 || TileMap[PlayerRowIndexUpwards][PlayerCurrentRightColumnIndex] == 1) {
+			rat32 TileRowY = (PlayerRowIndexUpwards * TileHeight) + TileHeight + TileTopOffset;
+			if((State->PlayerY - 1) > TileRowY) {
+				CanGoUp = true;
+			}
+		}else {
+			CanGoUp = true;
+		}
+	}
+	
+	bool32 CanGoDown = false;
+	if(PlayerRowIndexDownwards >= 0 && PlayerRowIndexDownwards < ArrayCount(TileMap)) {
+		if(TileMap[PlayerRowIndexDownwards][PlayerCurrentLeftColumnIndex] == 1 || TileMap[PlayerRowIndexDownwards][PlayerCurrentRightColumnIndex] == 1) {
+			rat32 TileRowY = (PlayerRowIndexDownwards * TileWidth) + TileTopOffset;
+			if((State->PlayerY + PlayerHeight + 1) < TileRowY) {
+				CanGoDown = true;
+			}
+		}else {
+			CanGoDown = true;
+		}
+	}
+	*/
+	
+	for(int32 ControllerIndex = 0; ControllerIndex < ArrayCount(Input->NOTEST_GamepadController); ControllerIndex++) {
+		NOTEST_gamepad_controller_input *CurrentController = GetController(Input, ControllerIndex);
+		bool32 Up = CurrentController->LeftStickUp.EndedDown;
+		bool32 Left = CurrentController->LeftStickLeft.EndedDown;
+		bool32 Down = CurrentController->LeftStickDown.EndedDown;
+		bool32 Right = CurrentController->LeftStickRight.EndedDown;
 		
 		if(CurrentController->NOTEST_IsAnalog) {
 			// Analog tuning.
 		}else {
 			// Digital tuning.
+			rat32 PlayerSpeed = 64.0f;
+			rat32 PlayerDirX = 0.0f;
+			rat32 PlayerDirY = 0.0f;
+			if(Left) {
+				PlayerDirX -= PlayerSpeed * Memory->SecondsElapsedForFrame;
+			}
+			if(Right) {
+				PlayerDirX += PlayerSpeed * Memory->SecondsElapsedForFrame;
+			}
+			if(Up) {
+				PlayerDirY -= PlayerSpeed * Memory->SecondsElapsedForFrame;
+			}
+			if(Down) {
+				PlayerDirY += PlayerSpeed * Memory->SecondsElapsedForFrame;
+			}
+			// TODO: Fix diagonal speed up with vectors.
+			State->PlayerX += PlayerDirX;
+			State->PlayerY += PlayerDirY;
 		}
 	}
-	nat32 Color = 0xFFFF0000;
-	DrawRectangle(Buffer, 0.0f, 0.0f, (rat32)(Buffer->Width), (rat32)(Buffer->Height), 0);
-	DrawRectangle(Buffer, -10.0f, -10.0f, 20.0f, 20.0f, Color);
-	DrawRectangle(Buffer, 20.0f, 20.0f, 20.0f, 20.0f, Color);
-	DrawRectangle(Buffer, ((rat32)(Buffer->Width) - 10.0f), ((rat32)(Buffer->Height) - 10.0f), 20.0f, 20.0f, Color);
+	
+	color White = {1.0f, 1.0f, 1.0f};
+	color MidGrey = {0.5f, 0.5f, 0.5f};
+	color Black = {0.0f, 0.0f, 0.0f};
+	color FullRed = {1.0f, 0.0f, 0.0f};
+	color FullGreen = {0.0f, 1.0f, 0.0f};
+	color FullBlue = {0.0f, 0.0f, 1.0f};
+	
+	DrawRectangle(Buffer, 0.0f, 0.0f, (rat32)(Buffer->Width), (rat32)(Buffer->Height), MidGrey);
+	
+	for(int32 Row = 0; Row < TileRows; Row++) {
+		for(int32 Column = 0; Column < TileColumns; Column++) {
+			nat32 TileValue = TileMap[Row][Column];
+			rat32 X = (TileWidth * Column) + TileLeftOffset;
+			rat32 Y = (TileHeight * Row) + TileTopOffset;
+			DrawRectangle(Buffer, X, Y, TileWidth, TileHeight, (TileValue == 1) ? White : Black);
+		}
+	}
+	DrawRectangle(Buffer, State->PlayerX, State->PlayerY, PlayerWidth, PlayerHeight, FullBlue);
 }
 
 extern "C" void GameSoundOutput(PH_thread_context *Thread, game_memory *Memory, sound_buffer *Buffer) {

@@ -831,7 +831,7 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	GameMemory.PermanentPtr = Win32State.GameMemoryBlock;
 	GameMemory.VolatilePtr = ((nat8 *)GameMemory.PermanentPtr + GameMemory.PermanentSize);
 	
-	GameMemory.TimeToUpdateInMS = TargetMSPerFrame;
+	GameMemory.SecondsElapsedForFrame = TargetMSPerFrame / 1000.0f;
 	
 	GameMemory.DEBUG_ReadFile = DEBUG_ReadFile;
 	GameMemory.DEBUG_WriteFile = DEBUG_WriteFile;

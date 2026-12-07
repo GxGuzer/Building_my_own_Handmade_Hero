@@ -43,6 +43,12 @@ nat32 Truncate64bitsTo32bits(nat64 UInt64) {
 	return (nat32)UInt64;
 }
 
+struct color {
+	rat32 Red;
+	rat32 Green;
+	rat32 Blue;
+};
+
 struct render_state {
 	int32 XOffset;
 	int32 YOffset;
@@ -58,6 +64,8 @@ struct sound_state {
 struct game_state {
 	render_state Render;
 	sound_state Sound;
+	rat32 PlayerX; // TODO: Pull it out to player struct.
+	rat32 PlayerY;
 };
 
 struct sound_buffer {
@@ -172,7 +180,7 @@ struct game_memory {
 	nat64 VolatileSize;
 	void *VolatilePtr;
 	
-	rat32 TimeToUpdateInMS;
+	rat32 SecondsElapsedForFrame;
 	
 	DEBUG_read_file *DEBUG_ReadFile;
 	DEBUG_write_file *DEBUG_WriteFile;

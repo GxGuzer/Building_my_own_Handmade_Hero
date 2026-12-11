@@ -5,6 +5,20 @@
 
 bool Running = false;
 
+static bool32 DEBUG_GlobalPause;
+
+static int64 CountFrequency;
+
+inline LARGE_INTEGER GetSystemTimeStamp() {
+	LARGE_INTEGER TimeStamp;
+	QueryPerformanceCounter(&TimeStamp);
+	return TimeStamp;
+}
+
+inline rat32 GetMilisecondsElapsed(LARGE_INTEGER Start, LARGE_INTEGER End) {
+	return (rat32)((1000.0f * (End.QuadPart - Start.QuadPart)) / CountFrequency);
+}
+
 #pragma region RENDER
 /*
 ###################################################################################################
@@ -58,7 +72,9 @@ static void ResizeDIBSection(win32_bitmap_buffer *Buffer, int32 Width, int32 Hei
 }
 
 static void DisplayBuffer(HDC DeviceContext, int32 WindowWidth, int32 WindowHeight, win32_bitmap_buffer Buffer) {
-	StretchDIBits(DeviceContext, 0, 0, Buffer.Width, Buffer.Height, 0, 0, Buffer.Width, Buffer.Height, Buffer.Memory, &Buffer.Info, DIB_RGB_COLORS, SRCCOPY);
+	int32 OffsetX = 10;
+	int32 OffsetY = 10;
+	StretchDIBits(DeviceContext, OffsetX, OffsetY, Buffer.Width, Buffer.Height, 0, 0, Buffer.Width, Buffer.Height, Buffer.Memory, &Buffer.Info, DIB_RGB_COLORS, SRCCOPY);
 }
 #pragma endregion
 
@@ -395,19 +411,6 @@ static void UnloadGameCode(win32_game_code *GameCode) {
 ###################################################################################################
 */
 
-static bool32 DEBUG_GlobalPause;
-
-static int64 CountFrequency;
-
-inline LARGE_INTEGER GetSystemTimeStamp() {
-	LARGE_INTEGER TimeStamp;
-	QueryPerformanceCounter(&TimeStamp);
-	return TimeStamp;
-}
-
-inline rat32 GetMilisecondsElapsed(LARGE_INTEGER Start, LARGE_INTEGER End) {
-	return (rat32)((1000.0f * (End.QuadPart - Start.QuadPart)) / CountFrequency);
-}
 /* DEACTIVATED
 static void DEBUG_DrawVerticalLine(win32_bitmap_buffer *Backbuffer, int X, int Top, int Bottom, nat32 Color) {
 	
@@ -610,6 +613,7 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
 			HDC DeviceContext = BeginPaint(Window, &Paint);
 
 			client_window_dimension ClientWindowDimension = GetClientWindowDimension(Window);
+			PatBlt(DeviceContext, 0, 0, ClientWindowDimension.Width, ClientWindowDimension.Height, BLACKNESS);
 			DisplayBuffer(DeviceContext, ClientWindowDimension.Width, ClientWindowDimension.Height, GlobalBackbuffer);
 
 			EndPaint(Window, &Paint);
@@ -1131,11 +1135,10 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 			DEBUG_MarkerIndex = 0;
 		}
 		Assert(DEBUG_MarkerIndex < ArrayCount(DEBUG_LastSCMarkers));
-
 		if(ValidSound) {
 			FillSoundBuffer(&SoundConfig, WriteRegionOffset, WriteRegionLength, &GameSoundBuffer);
 		}
-
+		
 		if(!SoundConfig.SoundIsPlaying) {
 			GlobalSecondarySoundBuffer->Play(0, 0, DSBPLAY_LOOPING);
 			SoundConfig.SoundIsPlaying = true;
@@ -1144,9 +1147,9 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		NOTEST_gamepad_input *Temp = NOTEST_NewInput;
 		NOTEST_NewInput = NOTEST_OldInput;
 		NOTEST_OldInput = Temp;
-
+		
 		// END PROCESS ########################################################################################
-
+		
 		// Performance counting and display.
 		
 		nat64 EndCycleCount = __rdtsc();

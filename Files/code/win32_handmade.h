@@ -3,13 +3,16 @@
 #include <xaudio2.h>
 #include <dsound.h>
 
-// WARNNG: This type of string outputting is problematic, it assumes a long enough buffer and the formats may access what it shouldn't on the stack.
+// WARNING: This type of string outputting is problematic, it assumes a long enough buffer and the formats may access what it shouldn't on the stack.
 #define DEBUG_TIME char StringBuffer[1 KB]; \
 sprintf(StringBuffer, "Time per frame: %.03fms Time computing: %.03fms\nFPS: %.03f MCPF: %.03f\n---\n", TotalTimeElapsedInMiliseconds, TimeComputingInMiliseconds, FPS, MegaCyclesPerFrame); \
 OutputDebugString(StringBuffer);
+// WARNING: This type of string outputting is problematic, it assumes a long enough buffer and the formats may access what it shouldn't on the stack.
 #define DEBUG_AUDIO char StringBuffer[1 KB]; \
 sprintf(StringBuffer, "Frame time: %.03fms\nPC: %u WC: %u Lock: %u Length: %u\nLatency: %.03fms SD: %d\n---\n", TotalTimeElapsedInMiliseconds, SoundPlayCursor, SoundWriteCursor, WriteRegionOffset, WriteRegionLength, DEBUG_SoundLatency, DEBUG_SampleLatency); \
 OutputDebugString(StringBuffer);
+
+// TODO: Perhaps some more sofisticated debug functions?
 
 struct win32_bitmap_buffer {
 	BITMAPINFO Info;

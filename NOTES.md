@@ -1173,3 +1173,19 @@ The game will have inspiration from old Legend of Zelda games with older tilemap
 ## Rendering target
 
 The default common displays have dimensions of 1920 x 1080 x 60 Hz, since we're rendering with the CPU at first, we'll target the half of each dimension (960 x 540 x 30 Hz), which is 8 times less work. We'll upgrade to a regular work dimensions after we understand about renderer and make use of a Graphics API.
+
+# 10/12/2026 
+
+## Dense vs. Sparse Tile map memory
+
+Tile maps maps a base of coordinates to be filled with whatever object you want 'em to be.
+
+If you want to make multiple tile maps to build a world, you have to store them somewhere, and you could technically just make a big array of tile maps, but the scalabilty of that would be tremendous.
+
+Let's say you have an overworld that's a 2D tile map. An array like that would scale to the square number of tiles, even if you have only one big bridge extending far, that bridge would lay down the entire width of the array, because the array has to account for width and height, that means you would have empty space occupying memory for how much of the array's width the bridge isn't occupying.
+
+Things get worse with 3D tile maps, as for every deeper cave or higher tower you add to the world, the empty space between them would make the array scale to the cubed.
+
+That's called a **"dense"** tile map world, and what we need is a **"sparse** tile map world.
+
+A sparse tile map world is one which the memory is occupied only by the necessary tile maps, without adding up the empty space that would occupy a square or a cube. Only the non-empty tile maps are stored into memory.

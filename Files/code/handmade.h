@@ -154,6 +154,23 @@ inline NOTEST_gamepad_controller_input *GetController(NOTEST_gamepad_input *Game
 	return &GamepadInput->NOTEST_GamepadController[GamepadIndex];
 }
 
+struct tile_map {
+	int32 Columns;
+	int32 Rows;
+	nat32 *Tiles;
+	
+	rat32 LeftOffset;
+	rat32 TopOffset;
+	rat32 Width;
+	rat32 Height;
+};
+
+struct world {
+	int32 Columns; // TODO: a single index would be preferable for sparseness.
+	int32 Rows;
+	tile_map *TileMaps;
+};
+
 #pragma region OS to Game
 // TODO: Put here things that are retrieved from the OS.
 
@@ -186,6 +203,7 @@ struct game_memory {
 	DEBUG_write_file *DEBUG_WriteFile;
 	DEBUG_free_file_memory *DEBUG_FreeFileMemory;
 };
+
 #pragma endregion
 
 #pragma region Game to OS
@@ -199,4 +217,5 @@ void GameCodeNotFound() {
 typedef void game_update(PH_thread_context *Thread, game_memory *Memory, bitmap_buffer *Buffer, game_keyboard_state *KeyState, NOTEST_gamepad_input *input_);
 
 typedef void game_sound(PH_thread_context *Thread, game_memory *Memory, sound_buffer *Buffer);
+
 #pragma endregion

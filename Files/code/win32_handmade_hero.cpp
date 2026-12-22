@@ -777,7 +777,7 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 		// Class not initialized, ERROR CATCH.
 	}
 	
-	HWND HandmadeHeroWindow = CreateWindowEx(0, WindowClass.lpszClassName, "Handmade Hero", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_SIZEBOX, 0, 0, 1280, 720, 0, 0, Instance, 0);
+	HWND HandmadeHeroWindow = CreateWindowEx(0, WindowClass.lpszClassName, "Handmade Hero", WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_SIZEBOX, 0, 0, 1120, 630, 0, 0, Instance, 0);
 
 	if(HandmadeHeroWindow) {
 		Running = true;

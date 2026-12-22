@@ -66,6 +66,8 @@ struct game_state {
 	sound_state Sound;
 	rat32 PlayerX; // TODO: Pull it out to player struct.
 	rat32 PlayerY;
+	nat32 TileMapX;
+	nat32 TileMapY;
 };
 
 struct sound_buffer {
@@ -155,20 +157,36 @@ inline NOTEST_gamepad_controller_input *GetController(NOTEST_gamepad_input *Game
 }
 
 struct tile_map {
-	int32 Columns;
-	int32 Rows;
 	nat32 *Tiles;
-	
-	rat32 LeftOffset;
-	rat32 TopOffset;
-	rat32 Width;
-	rat32 Height;
 };
 
 struct world {
-	int32 Columns; // TODO: a single index would be preferable for sparseness.
-	int32 Rows;
+	int32 WorldColumns; // NOTE: a single index would be preferable for sparseness, perhaps?.
+	int32 WorldRows;
+	int32 TileColumns;
+	int32 TileRows;
+	rat32 ViewLeftOffset;
+	rat32 ViewTopOffset;
+	rat32 TileWidth;
+	rat32 TileHeight;
+	
 	tile_map *TileMaps;
+};
+
+struct tile_relative_pos {
+	int32 TileMapX;
+	int32 TileMapY;
+	int32 TileX;
+	int32 TileY;
+	rat32 X;
+	rat32 Y;
+};
+
+struct map_relative_pos {
+	int32 TileMapX;
+	int32 TileMapY;
+	rat32 X;
+	rat32 Y;
 };
 
 #pragma region OS to Game

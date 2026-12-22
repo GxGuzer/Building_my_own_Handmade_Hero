@@ -1189,3 +1189,11 @@ Things get worse with 3D tile maps, as for every deeper cave or higher tower you
 That's called a **"dense"** tile map world, and what we need is a **"sparse** tile map world.
 
 A sparse tile map world is one which the memory is occupied only by the necessary tile maps, without adding up the empty space that would occupy a square or a cube. Only the non-empty tile maps are stored into memory.
+
+# 16/12/2026
+
+## Casey's design for tile maps
+
+Casey wants the scale of tile maps to be consistent, so that the number of tiles on screen is always the same, and he doesn't want to have "zoomed out" tile maps (some games makes a house a certain size on the world, but inside it, the tile map is bigger).
+
+It's completely possible to have tile maps with different sizes and scales, but Casey just won't do that.

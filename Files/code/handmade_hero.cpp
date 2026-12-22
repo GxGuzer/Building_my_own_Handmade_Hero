@@ -7,6 +7,10 @@ static inline int32 Rat32_Round_Int32(rat32 Rat32) {
 static inline int32 Rat32_Round_Nat32(rat32 Rat32) {
 	return (nat32)(Rat32 + 0.5f);
 }
+// TODO: Implement math functions without <math.h>.
+static inline int32 Rat32_Floor_Int32(rat32 Rat32) {
+	return (int32)(floorf(Rat32)); 
+}
 
 static inline nat32 PackColor(color Color) {
 	Assert(Color.Red >= 0.0f && Color.Red <= 1.0f); // NOTE: Clip the maximum or modulate?
@@ -89,33 +93,70 @@ void DrawRectangle(bitmap_buffer *Buffer, rat32 XCoord, rat32 YCoord, rat32 Widt
 	}
 }
 
-inline tile_map *GetTileMap(world *World, int32 MapIndexX, int32 MapIndexY) {
-	if(MapIndexX >= 0 && MapIndexX < World->Columns && MapIndexY >= 0 && MapIndexY < World->Rows) {
-		return &World->TileMaps[MapIndexY * World->Columns + MapIndexX];
+inline tile_map *GetTileMap(world *World, int32 TileMapX, int32 TileMapY) {
+	if(TileMapX >= 0 && TileMapX < World->WorldColumns && TileMapY >= 0 && TileMapY < World->WorldRows) {
+		tile_map *TileMap = &World->TileMaps[TileMapY * World->WorldColumns + TileMapX];
+		return TileMap;
 	}
 	return 0;
 }
 
-inline nat32 GetTileValue(tile_map *TileMap, int32 Column, int32 Row) {
-	return (TileMap->Tiles[Row * TileMap->Columns + Column]);
+inline nat32 GetTileValue(world *World, tile_map *TileMap, int32 Column, int32 Row) {
+	Assert(TileMap);
+	Assert(Column >= 0 && Column < World->TileColumns && Row >= 0 && Row < World->TileRows);
+	nat32 TileValue = TileMap->Tiles[Row * World->TileColumns + Column];
+	return TileValue;
 }
 
-static bool32 CheckTilePoint(tile_map *TileMap, rat32 X, rat32 Y) {
+inline bool32 CheckTilePoint(world *World, tile_map *TileMap, int32 Column, int32 Row) {
 	bool32 ValidPoint = false;
 	
-	int32 TileColumnIndex = (int32)((X - TileMap->LeftOffset) / TileMap->Width);
-	int32 TileRowIndex = (int32)((Y - TileMap->TopOffset) / TileMap->Height);
-	if(TileColumnIndex >= 0 && TileColumnIndex < TileMap->Columns && TileRowIndex >= 0 && TileRowIndex < TileMap->Rows) {
-		ValidPoint = (GetTileValue(TileMap, TileColumnIndex, TileRowIndex) == 0);
+	if(Column >= 0 && Column < World->TileColumns && Row >= 0 && Row < World->TileRows) {
+		ValidPoint = (GetTileValue(World, TileMap, Column, Row) == 0);
 	}
 	return ValidPoint;
 }
 
-static bool32 CheckWorldPoint(world *World, int32 TileMapX, int32 TileMapY, rat32 X, rat32 Y) {
+inline tile_relative_pos GetTileRelativePos(world *World, map_relative_pos MapRelativePos) {
+	tile_relative_pos TileRelativePos = {};
+	TileRelativePos.TileMapX = MapRelativePos.TileMapX;
+	TileRelativePos.TileMapY = MapRelativePos.TileMapY;
+	rat32 XPosInMap = MapRelativePos.X - World->ViewLeftOffset;
+	rat32 YPosInMap = MapRelativePos.Y - World->ViewTopOffset;
+	TileRelativePos.TileX = Rat32_Floor_Int32(XPosInMap / World->TileWidth);
+	TileRelativePos.TileY = Rat32_Floor_Int32(YPosInMap / World->TileHeight);
+	TileRelativePos.X = XPosInMap - (TileRelativePos.TileX * World->TileWidth);
+	TileRelativePos.Y = YPosInMap - (TileRelativePos.TileY * World->TileHeight);
+	Assert(TileRelativePos.X >= 0.0f && TileRelativePos.X < World->TileWidth);
+	Assert(TileRelativePos.Y >= 0.0f && TileRelativePos.Y < World->TileHeight);
+	
+	if(TileRelativePos.TileX < 0) {
+		TileRelativePos.TileX = World->TileColumns + TileRelativePos.TileX;
+		TileRelativePos.TileMapX--;
+	}
+	if(TileRelativePos.TileX >= World->TileColumns) {
+		TileRelativePos.TileX = TileRelativePos.TileX - World->TileColumns;
+		TileRelativePos.TileMapX++;
+	}
+	if(TileRelativePos.TileY < 0) {
+		TileRelativePos.TileY = World->TileRows + TileRelativePos.TileY;
+		TileRelativePos.TileMapY--;
+	}
+	if(TileRelativePos.TileY >= World->TileRows) {
+		TileRelativePos.TileY = TileRelativePos.TileY - World->TileRows;
+		TileRelativePos.TileMapY++;
+	}
+	
+	return TileRelativePos;
+}
+
+static bool32 CheckWorldPoint(world *World, map_relative_pos MapRelativePos) {
 	bool32 ValidPoint = false;
-	tile_map *TileMap = GetTileMap(World, TileMapX, TileMapY);
+	
+	tile_relative_pos TileRelativePos = GetTileRelativePos(World, MapRelativePos);
+	tile_map *TileMap = GetTileMap(World, TileRelativePos.TileMapX, TileRelativePos.TileMapY);
 	if(TileMap) {
-		ValidPoint = CheckTilePoint(TileMap, X, Y);
+		ValidPoint = CheckTilePoint(World, TileMap, TileRelativePos.TileX, TileRelativePos.TileY);
 	}
 	return ValidPoint;
 }
@@ -140,18 +181,6 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 	};
 	
 	nat32 Tiles01[TILE_ROWS][TILE_COLUMNS] = {
-		{1, 1, 1, 1,  1, 1, 1, 1,  1,  1, 1, 1, 1,  1, 1, 1, 1},
-		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 0, 1,  1, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 1, 0,  0, 1, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
-		{0, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 0, 1,  1, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 1, 1, 1,  1, 1, 1, 1,  0,  1, 1, 1, 1,  1, 1, 1, 1}
-	};
-	
-	nat32 Tiles10[TILE_ROWS][TILE_COLUMNS] = {
 		{1, 1, 1, 1,  1, 1, 1, 1,  0,  1, 1, 1, 1,  1, 1, 1, 1},
 		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
 		{1, 0, 0, 1,  1, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
@@ -163,113 +192,61 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 		{1, 1, 1, 1,  1, 1, 1, 1,  1,  1, 1, 1, 1,  1, 1, 1, 1}
 	};
 	
+	nat32 Tiles10[TILE_ROWS][TILE_COLUMNS] = {
+		{1, 1, 1, 1,  1, 1, 1, 1,  1,  1, 1, 1, 1,  1, 1, 1, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 1,  1, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 1, 0,  0, 1, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{0, 0, 1, 0,  0, 1, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 1, 0,  0, 1, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 1,  1, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 1, 1, 1,  1, 1, 1, 1,  0,  1, 1, 1, 1,  1, 1, 1, 1}
+	};
+	
 	nat32 Tiles11[TILE_ROWS][TILE_COLUMNS] = {
 		{1, 1, 1, 1,  1, 1, 1, 1,  0,  1, 1, 1, 1,  1, 1, 1, 1},
 		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 0, 1,  1, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 1, 0,  0, 1, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
-		{0, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 1, 0,  0, 1, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
-		{1, 0, 0, 1,  1, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
+		{0, 0, 0, 0,  0, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
+		{1, 0, 0, 0,  0, 0, 0, 0,  1,  0, 0, 0, 0,  0, 0, 0, 1},
 		{1, 0, 0, 0,  0, 0, 0, 0,  0,  0, 0, 0, 0,  0, 0, 0, 1},
 		{1, 1, 1, 1,  1, 1, 1, 1,  1,  1, 1, 1, 1,  1, 1, 1, 1}
 	};
 	
 	tile_map TileMaps[2][2] = {};
-	TileMaps[0][0].Columns = TILE_COLUMNS;
-	TileMaps[0][0].Rows = TILE_ROWS;
 	TileMaps[0][0].Tiles = (nat32 *)(Tiles00);
-	TileMaps[0][0].LeftOffset = -30.0f;
-	TileMaps[0][0].TopOffset = 0.0f;
-	TileMaps[0][0].Width = 60.0f;
-	TileMaps[0][0].Height = 60.0f;
-	
-	TileMaps[0][1] = TileMaps[0][0];
-	TileMaps[0][1].Tiles = (nat32 *)(Tiles01);
-	
-	TileMaps[1][0] = TileMaps[0][0];
-	TileMaps[1][0].Tiles = (nat32 *)(Tiles10);
-	
-	TileMaps[1][1] = TileMaps[0][0];
+	TileMaps[1][0].Tiles = (nat32 *)(Tiles01);
+	TileMaps[0][1].Tiles = (nat32 *)(Tiles10);
 	TileMaps[1][1].Tiles = (nat32 *)(Tiles11);
 	
 	world World = {};
-	World.Columns = 2;
-	World.Rows = 2;
+	World.WorldColumns = 2;
+	World.WorldRows = 2;
+	World.TileColumns = TILE_COLUMNS;
+	World.TileRows = TILE_ROWS;
+	World.ViewLeftOffset = -30.0f;
+	World.ViewTopOffset = 0.0f;
+	World.TileWidth = 60.0f;
+	World.TileHeight = 60.0f;
 	World.TileMaps = (tile_map *)(TileMaps);
 	
-	tile_map *CurrentTileMap = GetTileMap(&World, 0, 0);
-	Assert(CurrentTileMap);
-	
-	rat32 PlayerWidth = CurrentTileMap->Width * 0.75f;
-	rat32 PlayerHeight = CurrentTileMap->Height * 0.75f;
+	rat32 PlayerWidth = World.TileWidth * 0.75f;
+	rat32 PlayerHeight = World.TileHeight * 0.75f;
 	
 	game_state *State = (game_state *)Memory->PermanentPtr;
 	if(!Memory->Initialized) {
-		State->PlayerX = (CurrentTileMap->Width * 1.125f) + CurrentTileMap->LeftOffset;
-		State->PlayerY = (CurrentTileMap->Height * 1.125f) + CurrentTileMap->TopOffset;
+		State->PlayerX = (World.TileWidth * 1.125f) + World.ViewLeftOffset;
+		State->PlayerY = (World.TileHeight * 1.125f) + World.ViewTopOffset;
+		State->TileMapX = 0;
+		State->TileMapY = 0;
 		Memory->Initialized = true;
 	}
 	
-	/* BASIC PIXEL COLLISION CHECKER (it only works in pixels/frame speeds)
-	int32 PlayerCurrentLeftColumnIndex = (int32)((State->PlayerX - TileLeftOffset) / TileWidth);
-	int32 PlayerCurrentRightColumnIndex = (int32)((State->PlayerX + PlayerWidth - TileLeftOffset) / TileWidth);
-	int32 PlayerCurrentTopRowIndex = (int32)((State->PlayerY - TileTopOffset) / TileHeight);
-	int32 PlayerCurrentBottomRowIndex = (int32)((State->PlayerY + PlayerHeight - TileTopOffset) / TileHeight);
-	
-	int32 PlayerColumnIndexToTheLeft = PlayerCurrentLeftColumnIndex - 1;
-	int32 PlayerColumnIndexToTheRight = PlayerCurrentRightColumnIndex + 1;
-	int32 PlayerRowIndexUpwards = PlayerCurrentTopRowIndex - 1;
-	int32 PlayerRowIndexDownwards = PlayerCurrentBottomRowIndex + 1;
-	
-	bool32 CanGoLeft = false;
-	if(PlayerColumnIndexToTheLeft >= 0 && PlayerColumnIndexToTheLeft < ArrayCount(TileMap[0])) {
-		if(TileMap[PlayerCurrentTopRowIndex][PlayerColumnIndexToTheLeft] == 1 || TileMap[PlayerCurrentBottomRowIndex][PlayerColumnIndexToTheLeft] == 1) {
-			rat32 TileColumnX = (PlayerColumnIndexToTheLeft * TileWidth) + TileHeight + TileLeftOffset;
-			if((State->PlayerX - 1) > TileColumnX) {
-				CanGoLeft = true;
-			}
-		}else {
-			CanGoLeft = true;
-		}
-	}
-	
-	bool32 CanGoRight = false;
-	if(PlayerColumnIndexToTheRight >= 0 && PlayerColumnIndexToTheRight < ArrayCount(TileMap[0])) {
-		if(TileMap[PlayerCurrentTopRowIndex][PlayerColumnIndexToTheRight] == 1 || TileMap[PlayerCurrentBottomRowIndex][PlayerColumnIndexToTheRight] == 1) {
-			rat32 TileColumnX = (PlayerColumnIndexToTheRight * TileWidth) + TileLeftOffset;
-			if((State->PlayerX + PlayerWidth + 1) < TileColumnX) {
-				CanGoRight = true;
-			}
-		}else {
-			CanGoRight = true;
-		}
-	}
-	
-	bool32 CanGoUp = false;
-	if(PlayerRowIndexUpwards >= 0 && PlayerRowIndexUpwards < ArrayCount(TileMap)) {
-		if(TileMap[PlayerRowIndexUpwards][PlayerCurrentLeftColumnIndex] == 1 || TileMap[PlayerRowIndexUpwards][PlayerCurrentRightColumnIndex] == 1) {
-			rat32 TileRowY = (PlayerRowIndexUpwards * TileHeight) + TileHeight + TileTopOffset;
-			if((State->PlayerY - 1) > TileRowY) {
-				CanGoUp = true;
-			}
-		}else {
-			CanGoUp = true;
-		}
-	}
-	
-	bool32 CanGoDown = false;
-	if(PlayerRowIndexDownwards >= 0 && PlayerRowIndexDownwards < ArrayCount(TileMap)) {
-		if(TileMap[PlayerRowIndexDownwards][PlayerCurrentLeftColumnIndex] == 1 || TileMap[PlayerRowIndexDownwards][PlayerCurrentRightColumnIndex] == 1) {
-			rat32 TileRowY = (PlayerRowIndexDownwards * TileWidth) + TileTopOffset;
-			if((State->PlayerY + PlayerHeight + 1) < TileRowY) {
-				CanGoDown = true;
-			}
-		}else {
-			CanGoDown = true;
-		}
-	}
-	*/
+	tile_map *CurrentTileMap = GetTileMap(&World, State->TileMapX, State->TileMapY);
+	Assert(CurrentTileMap);
 	
 	for(int32 ControllerIndex = 0; ControllerIndex < ArrayCount(Input->NOTEST_GamepadController); ControllerIndex++) {
 		NOTEST_gamepad_controller_input *CurrentController = GetController(Input, ControllerIndex);
@@ -301,9 +278,31 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 			rat32 NewPlayerX = State->PlayerX + PlayerDirX;
 			rat32 NewPlayerY = State->PlayerY + PlayerDirY;
 			
-			if(CheckTilePoint(CurrentTileMap, NewPlayerX, NewPlayerY) && CheckTilePoint(CurrentTileMap, NewPlayerX + PlayerWidth, NewPlayerY) && CheckTilePoint(CurrentTileMap, NewPlayerX, NewPlayerY + PlayerHeight) && CheckTilePoint(CurrentTileMap, NewPlayerX + PlayerWidth, NewPlayerY + PlayerHeight)) {
-				State->PlayerX = NewPlayerX;
-				State->PlayerY = NewPlayerY;
+			// TODO: Make up a way to check a rectangle within tile map?
+			map_relative_pos PlayerUpperLeftMapPos = {};
+			PlayerUpperLeftMapPos.TileMapX = State->TileMapX;
+			PlayerUpperLeftMapPos.TileMapY = State->TileMapY;
+			PlayerUpperLeftMapPos.X = NewPlayerX;
+			PlayerUpperLeftMapPos.Y = NewPlayerY;
+			map_relative_pos PlayerUpperRightMapPos = PlayerUpperLeftMapPos;
+			PlayerUpperRightMapPos.X = NewPlayerX + PlayerWidth;
+			PlayerUpperRightMapPos.Y = NewPlayerY;
+			map_relative_pos PlayerBottomLeftMapPos = PlayerUpperLeftMapPos;
+			PlayerBottomLeftMapPos.X = NewPlayerX;
+			PlayerBottomLeftMapPos.Y = NewPlayerY + PlayerHeight;
+			map_relative_pos PlayerBottomRightMapPos = PlayerUpperLeftMapPos;
+			PlayerBottomRightMapPos.X = NewPlayerX + PlayerWidth;
+			PlayerBottomRightMapPos.Y = NewPlayerY + PlayerHeight;
+			
+			if(CheckWorldPoint(&World, PlayerUpperLeftMapPos) && CheckWorldPoint(&World, PlayerUpperRightMapPos) && CheckWorldPoint(&World, PlayerBottomLeftMapPos) && CheckWorldPoint(&World, PlayerBottomRightMapPos)) { // TODO: Simplify these four checks into CheckWorldRect().
+				tile_relative_pos NewPlayerTilePos = GetTileRelativePos(&World, PlayerUpperLeftMapPos);
+				if(NewPlayerTilePos.TileMapX == 1) {
+					int pause = 10;
+				}
+				State->TileMapX = NewPlayerTilePos.TileMapX;
+				State->TileMapY = NewPlayerTilePos.TileMapY;
+				State->PlayerX = NewPlayerTilePos.X + (NewPlayerTilePos.TileX * World.TileWidth) + World.ViewLeftOffset;
+				State->PlayerY = NewPlayerTilePos.Y + (NewPlayerTilePos.TileY * World.TileHeight) + World.ViewTopOffset;
 			}
 		}
 	}
@@ -317,12 +316,12 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 	
 	DrawRectangle(Buffer, 0.0f, 0.0f, (rat32)(Buffer->Width), (rat32)(Buffer->Height), MidGrey);
 	
-	for(int32 Row = 0; Row < CurrentTileMap->Rows; Row++) {
-		for(int32 Column = 0; Column < CurrentTileMap->Columns; Column++) {
-			nat32 TileValue = GetTileValue(CurrentTileMap, Column, Row);
-			rat32 X = (CurrentTileMap->Width * Column) + CurrentTileMap->LeftOffset;
-			rat32 Y = (CurrentTileMap->Height * Row) + CurrentTileMap->TopOffset;
-			DrawRectangle(Buffer, X, Y, CurrentTileMap->Width, CurrentTileMap->Height, (TileValue == 1) ? White : MidGrey);
+	for(int32 Row = 0; Row < World.TileRows; Row++) {
+		for(int32 Column = 0; Column < World.TileColumns; Column++) {
+			nat32 TileValue = GetTileValue(&World, CurrentTileMap, Column, Row);
+			rat32 X = (World.TileWidth * Column) + World.ViewLeftOffset;
+			rat32 Y = (World.TileHeight * Row) + World.ViewTopOffset;
+			DrawRectangle(Buffer, X, Y, World.TileWidth, World.TileHeight, (TileValue == 1) ? White : MidGrey);
 		}
 	}
 	DrawRectangle(Buffer, State->PlayerX, State->PlayerY, PlayerWidth, PlayerHeight, FullBlue);

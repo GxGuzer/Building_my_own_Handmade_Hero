@@ -16,7 +16,8 @@ inline LARGE_INTEGER GetSystemTimeStamp() {
 }
 
 inline rat32 GetMilisecondsElapsed(LARGE_INTEGER Start, LARGE_INTEGER End) {
-	return (rat32)((1000.0f * (End.QuadPart - Start.QuadPart)) / CountFrequency);
+	rat32 MilisecondsElapsed = (rat32)((1000.0f * (End.QuadPart - Start.QuadPart)) / CountFrequency);
+	return MilisecondsElapsed;
 }
 
 #pragma region RENDER
@@ -301,56 +302,56 @@ void DEBUG_FreeFileMemory(void *Memory) {
 }
 
 DEBUG_file_read DEBUG_ReadFile(char *FileName) {
-	DEBUG_file_read Result = {};
+	DEBUG_file_read FileRead = {};
 	HANDLE FileHandle = CreateFile(FileName, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
 	if(FileHandle == INVALID_HANDLE_VALUE) {
 		// ERROR CATCH.
-		return Result;
+		return FileRead;
 	}
 
 	LARGE_INTEGER FileSize;
 	int32 GetSizeSuccess = GetFileSizeEx(FileHandle, &FileSize);
 	if(!GetSizeSuccess) {
 		// ERROR CATCH.
-		return Result;
+		return FileRead;
 	}
 	
-	Result.FileSize = Truncate64bitsTo32bits(FileSize.QuadPart);
+	FileRead.FileSize = Truncate64bitsTo32bits(FileSize.QuadPart);
 	DWORD BytesRead;
-	Result.FileContent = VirtualAlloc(0, Result.FileSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-	bool32 ReadFileSuccess = (ReadFile(FileHandle, Result.FileContent, Result.FileSize, &BytesRead, 0) && (BytesRead == Result.FileSize));
+	FileRead.FileContent = VirtualAlloc(0, FileRead.FileSize, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+	bool32 ReadFileSuccess = (ReadFile(FileHandle, FileRead.FileContent, FileRead.FileSize, &BytesRead, 0) && (BytesRead == FileRead.FileSize));
 	if(ReadFileSuccess) {
 		// Successfully read the file.
 	}else {
 		// ERROR CATCH.
-		DEBUG_FreeFileMemory(Result.FileContent);
-		Result = {};
+		DEBUG_FreeFileMemory(FileRead.FileContent);
+		FileRead = {};
 	}
 
 	CloseHandle(FileHandle);
-	return Result;
+	return FileRead;
 }
 
 bool32 DEBUG_WriteFile(char *FileName, nat32 MemorySize, void *Memory) {
-	bool32 Result = false;
+	bool32 WriteSuccess = false;
 	HANDLE FileHandle = CreateFile(FileName, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
 	if(FileHandle == INVALID_HANDLE_VALUE) {
 		// ERROR CATCH.
-		Result = false;
-		return Result;
+		WriteSuccess = false;
+		return WriteSuccess;
 	}
 
 	DWORD BytesWritten;
 	bool32 WriteFileSuccess = (WriteFile(FileHandle, Memory, MemorySize, &BytesWritten, 0) && (BytesWritten == MemorySize));
 	if(WriteFileSuccess) {
 		// Written a file successfully.
-		Result = true;
+		WriteSuccess = true;
 	}else {
 		// ERROR CATCH.
-		Result = false;
+		WriteSuccess = false;
 	}
 	CloseHandle(FileHandle);
-	return Result;
+	return WriteSuccess;
 }
 
 #pragma endregion
@@ -524,7 +525,8 @@ static void DissectFullPath(l_string FullPath, l_string FolderPath, l_string Fil
 
 static win32_replay_buffer *Win32GetReplayBuffer(win32_state *State, int32 Index) {
 	Assert(Index < ArrayCount(State->ReplayBuffers));
-	return &State->ReplayBuffers[Index];
+	win32_replay_buffer *ReplayBuffer = &State->ReplayBuffers[Index];
+	return ReplayBuffer;
 }
 
 static void Win32SetInputRecordFileName(win32_replay_buffer *ReplayBuffer, int32 ReplayIndex, bool32 IsInput) {

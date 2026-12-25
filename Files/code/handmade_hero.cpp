@@ -1,16 +1,5 @@
 #include "handmade.h"
-
-static inline int32 Rat32_Round_Int32(rat32 Rat32) {
-	return (int32)(Rat32 + 0.5f);
-}
-
-static inline int32 Rat32_Round_Nat32(rat32 Rat32) {
-	return (nat32)(Rat32 + 0.5f);
-}
-// TODO: Implement math functions without <math.h>.
-static inline int32 Rat32_Floor_Int32(rat32 Rat32) {
-	return (int32)(floorf(Rat32)); 
-}
+#include "handmade_math.h"
 
 static inline nat32 PackColor(color Color) {
 	Assert(Color.Red >= 0.0f && Color.Red <= 1.0f); // NOTE: Clip the maximum or modulate?
@@ -123,12 +112,12 @@ inline tile_relative_pos GetTileRelativePos(world *World, map_relative_pos MapRe
 	TileRelativePos.TileMapY = MapRelativePos.TileMapY;
 	rat32 XPosInMap = MapRelativePos.X - World->ViewLeftOffset;
 	rat32 YPosInMap = MapRelativePos.Y - World->ViewTopOffset;
-	TileRelativePos.TileX = Rat32_Floor_Int32(XPosInMap / World->TileWidth);
-	TileRelativePos.TileY = Rat32_Floor_Int32(YPosInMap / World->TileHeight);
-	TileRelativePos.X = XPosInMap - (TileRelativePos.TileX * World->TileWidth);
-	TileRelativePos.Y = YPosInMap - (TileRelativePos.TileY * World->TileHeight);
-	Assert(TileRelativePos.X >= 0.0f && TileRelativePos.X < World->TileWidth);
-	Assert(TileRelativePos.Y >= 0.0f && TileRelativePos.Y < World->TileHeight);
+	TileRelativePos.TileX = Rat32_Floor_Int32(XPosInMap / World->PH_TileSideInPixels);
+	TileRelativePos.TileY = Rat32_Floor_Int32(YPosInMap / World->PH_TileSideInPixels);
+	TileRelativePos.X = XPosInMap - (TileRelativePos.TileX * World->PH_TileSideInPixels);
+	TileRelativePos.Y = YPosInMap - (TileRelativePos.TileY * World->PH_TileSideInPixels);
+	Assert(TileRelativePos.X >= 0.0f && TileRelativePos.X < World->PH_TileSideInPixels);
+	Assert(TileRelativePos.Y >= 0.0f && TileRelativePos.Y < World->PH_TileSideInPixels);
 	
 	if(TileRelativePos.TileX < 0) {
 		TileRelativePos.TileX = World->TileColumns + TileRelativePos.TileX;
@@ -160,6 +149,8 @@ static bool32 CheckWorldPoint(world *World, map_relative_pos MapRelativePos) {
 	}
 	return ValidPoint;
 }
+
+#pragma region UPDATE
 
 extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitmap_buffer *Buffer, game_keyboard_state *KeyState, NOTEST_gamepad_input *Input) {
 	Assert(sizeof(game_state) <= Memory->PermanentSize);
@@ -227,19 +218,19 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 	World.WorldRows = 2;
 	World.TileColumns = TILE_COLUMNS;
 	World.TileRows = TILE_ROWS;
-	World.ViewLeftOffset = -30.0f;
+	World.TileSideInMeters = 1.5f;
+	World.PH_TileSideInPixels = 60.0f; // TODO: Begin to use the meters units.
+	World.ViewLeftOffset = World.PH_TileSideInPixels / 2;
 	World.ViewTopOffset = 0.0f;
-	World.TileWidth = 60.0f;
-	World.TileHeight = 60.0f;
 	World.TileMaps = (tile_map *)(TileMaps);
 	
-	rat32 PlayerWidth = World.TileWidth * 0.75f;
-	rat32 PlayerHeight = World.TileHeight * 0.75f;
+	rat32 PlayerWidth = World.PH_TileSideInPixels * 0.75f;
+	rat32 PlayerHeight = World.PH_TileSideInPixels * 0.75f;
 	
 	game_state *State = (game_state *)Memory->PermanentPtr;
 	if(!Memory->Initialized) {
-		State->PlayerX = (World.TileWidth * 1.125f) + World.ViewLeftOffset;
-		State->PlayerY = (World.TileHeight * 1.125f) + World.ViewTopOffset;
+		State->PlayerX = (World.PH_TileSideInPixels * 1.125f) + World.ViewLeftOffset;
+		State->PlayerY = (World.PH_TileSideInPixels * 1.125f) + World.ViewTopOffset;
 		State->TileMapX = 0;
 		State->TileMapY = 0;
 		Memory->Initialized = true;
@@ -301,8 +292,8 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 				}
 				State->TileMapX = NewPlayerTilePos.TileMapX;
 				State->TileMapY = NewPlayerTilePos.TileMapY;
-				State->PlayerX = NewPlayerTilePos.X + (NewPlayerTilePos.TileX * World.TileWidth) + World.ViewLeftOffset;
-				State->PlayerY = NewPlayerTilePos.Y + (NewPlayerTilePos.TileY * World.TileHeight) + World.ViewTopOffset;
+				State->PlayerX = NewPlayerTilePos.X + (NewPlayerTilePos.TileX * World.PH_TileSideInPixels) + World.ViewLeftOffset;
+				State->PlayerY = NewPlayerTilePos.Y + (NewPlayerTilePos.TileY * World.PH_TileSideInPixels) + World.ViewTopOffset;
 			}
 		}
 	}
@@ -319,16 +310,22 @@ extern "C" void GameUpdate(PH_thread_context *Thread, game_memory *Memory, bitma
 	for(int32 Row = 0; Row < World.TileRows; Row++) {
 		for(int32 Column = 0; Column < World.TileColumns; Column++) {
 			nat32 TileValue = GetTileValue(&World, CurrentTileMap, Column, Row);
-			rat32 X = (World.TileWidth * Column) + World.ViewLeftOffset;
-			rat32 Y = (World.TileHeight * Row) + World.ViewTopOffset;
-			DrawRectangle(Buffer, X, Y, World.TileWidth, World.TileHeight, (TileValue == 1) ? White : MidGrey);
+			rat32 X = (World.PH_TileSideInPixels * Column) + World.ViewLeftOffset;
+			rat32 Y = (World.PH_TileSideInPixels * Row) + World.ViewTopOffset;
+			DrawRectangle(Buffer, X, Y, World.PH_TileSideInPixels, World.PH_TileSideInPixels, (TileValue == 1) ? White : MidGrey);
 		}
 	}
 	DrawRectangle(Buffer, State->PlayerX, State->PlayerY, PlayerWidth, PlayerHeight, FullBlue);
 }
+
+#pragma endregion
+
+#pragma region SOUND
 
 extern "C" void GameSoundOutput(PH_thread_context *Thread, game_memory *Memory, sound_buffer *Buffer) {
 	game_state *State = (game_state *)Memory->PermanentPtr;
 	rat32 temp = 0;
 	SineOutput(Buffer, State->Sound.ToneHertz, State->Sound.ToneVolume, &temp);
 }
+
+#pragma endregion

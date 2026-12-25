@@ -2,6 +2,7 @@
 #include <Xinput.h>
 #include <xaudio2.h>
 #include <dsound.h>
+#include <stdio.h>
 
 // WARNING: This type of string outputting is problematic, it assumes a long enough buffer and the formats may access what it shouldn't on the stack.
 #define DEBUG_TIME char StringBuffer[1 KB]; \

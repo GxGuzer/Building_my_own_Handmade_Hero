@@ -1,7 +1,5 @@
 #pragma once
 
-#include <math.h>
-#include <stdio.h>
 #include <stdint.h>
 
 typedef uint8_t  nat8;
@@ -165,10 +163,10 @@ struct world {
 	int32 WorldRows;
 	int32 TileColumns;
 	int32 TileRows;
+	rat32 TileSideInMeters; // NOTE: I would prefer to have units that the camera consumes, more like GameMaker's viewports.
+	rat32 PH_TileSideInPixels;
 	rat32 ViewLeftOffset;
 	rat32 ViewTopOffset;
-	rat32 TileWidth;
-	rat32 TileHeight;
 	
 	tile_map *TileMaps;
 };

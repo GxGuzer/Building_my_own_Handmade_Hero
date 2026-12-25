@@ -1197,3 +1197,16 @@ A sparse tile map world is one which the memory is occupied only by the necessar
 Casey wants the scale of tile maps to be consistent, so that the number of tiles on screen is always the same, and he doesn't want to have "zoomed out" tile maps (some games makes a house a certain size on the world, but inside it, the tile map is bigger).
 
 It's completely possible to have tile maps with different sizes and scales, but Casey just won't do that.
+
+# 24/12/2026
+
+## Pixel coordinates vs. the world
+
+It's intuitive to use what you see on screen to position stuff on your world, but if that the case, the size of the screen also determines the size of every feature within. The size of rendering should not affect how the world works.
+
+That's why it's better to have a coordinate system, that holds the behavior relative to world, so the feel (mostly speeds) doesn't change if the screen resolution changes.
+
+## Inverted axis problem
+
+Screen coordinates starts from the upper left corner and goes right and down, making positive X to the right, and positive Y downwards. That's not super problematic, it's more of annoying. There's no intrisic law dictating the direction of axis, but all math is based on a upwards Y cartesian plane, and you're most likely to bake your equation in such plane. So it's a good idea to make the world logical coordinates with that direction.
+

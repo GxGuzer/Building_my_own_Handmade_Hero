@@ -1186,7 +1186,7 @@ Let's say you have an overworld that's a 2D tile map. An array like that would s
 
 Things get worse with 3D tile maps, as for every deeper cave or higher tower you add to the world, the empty space between them would make the array scale to the cubed.
 
-That's called a **"dense"** tile map world, and what we need is a **"sparse** tile map world.
+That's called a **"dense"** tile map world, and what we need is a **"sparse"** tile map world.
 
 A sparse tile map world is one which the memory is occupied only by the necessary tile maps, without adding up the empty space that would occupy a square or a cube. Only the non-empty tile maps are stored into memory.
 
@@ -1210,3 +1210,8 @@ That's why it's better to have a coordinate system, that holds the behavior rela
 
 Screen coordinates starts from the upper left corner and goes right and down, making positive X to the right, and positive Y downwards. That's not super problematic, it's more of annoying. There's no intrisic law dictating the direction of axis, but all math is based on a upwards Y cartesian plane, and you're most likely to bake your equation in such plane. So it's a good idea to make the world logical coordinates with that direction.
 
+# 30/12/2026
+
+## World units to Pixels
+
+In order to make any logical unit useful for a game, you need a reference of rendering, usually that reference is defined by how many logical units fits in the window dimensions, but we simply defined our tile sides to be a fixed amount of pixels and logical units (meters). That gives us a ratio that allow us to convert all logical units into pixels based on tile size.

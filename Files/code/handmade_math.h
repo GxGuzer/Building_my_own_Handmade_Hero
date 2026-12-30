@@ -39,5 +39,5 @@ inline rat32 ATan(rat32 T) {
 
 inline rat32 ATan2(rat32 Y, rat32 X) {
 	rat32 ATan2 = atan2f(Y, X);
-	return Atan2;
+	return ATan2;
 }

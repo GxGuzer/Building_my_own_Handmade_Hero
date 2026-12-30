@@ -47,6 +47,33 @@ struct color {
 	rat32 Blue;
 };
 
+struct tile_map {
+	nat32 *Tiles;
+};
+
+struct world {
+	int32 WorldColumns; // NOTE: a single index would be preferable for sparseness, perhaps?.
+	int32 WorldRows;
+	int32 TileColumns;
+	int32 TileRows;
+	rat32 TileSideInMeters; // NOTE: I would prefer to have units that the camera consumes, more like GameMaker's viewports.
+	rat32 TileSideInPixels;
+	rat32 PixelsPerMeter;
+	rat32 ViewLeftOffset;
+	rat32 ViewTopOffset;
+	
+	tile_map *TileMaps;
+};
+
+struct world_position {
+	int32 TileMapX;
+	int32 TileMapY;
+	int32 TileX;
+	int32 TileY;
+	rat32 OffsetX;
+	rat32 OffsetY;
+};
+
 struct render_state {
 	int32 XOffset;
 	int32 YOffset;
@@ -62,10 +89,7 @@ struct sound_state {
 struct game_state {
 	render_state Render;
 	sound_state Sound;
-	rat32 PlayerX; // TODO: Pull it out to player struct.
-	rat32 PlayerY;
-	nat32 TileMapX;
-	nat32 TileMapY;
+	world_position PlayerPos;
 };
 
 struct sound_buffer {
@@ -153,39 +177,6 @@ inline NOTEST_gamepad_controller_input *GetController(NOTEST_gamepad_input *Game
 	Assert(GamepadIndex < ArrayCount(GamepadInput->NOTEST_GamepadController));
 	return &GamepadInput->NOTEST_GamepadController[GamepadIndex];
 }
-
-struct tile_map {
-	nat32 *Tiles;
-};
-
-struct world {
-	int32 WorldColumns; // NOTE: a single index would be preferable for sparseness, perhaps?.
-	int32 WorldRows;
-	int32 TileColumns;
-	int32 TileRows;
-	rat32 TileSideInMeters; // NOTE: I would prefer to have units that the camera consumes, more like GameMaker's viewports.
-	rat32 PH_TileSideInPixels;
-	rat32 ViewLeftOffset;
-	rat32 ViewTopOffset;
-	
-	tile_map *TileMaps;
-};
-
-struct tile_relative_pos {
-	int32 TileMapX;
-	int32 TileMapY;
-	int32 TileX;
-	int32 TileY;
-	rat32 X;
-	rat32 Y;
-};
-
-struct map_relative_pos {
-	int32 TileMapX;
-	int32 TileMapY;
-	rat32 X;
-	rat32 Y;
-};
 
 #pragma region OS to Game
 // TODO: Put here things that are retrieved from the OS.

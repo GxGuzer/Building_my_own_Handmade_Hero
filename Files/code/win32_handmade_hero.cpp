@@ -524,6 +524,7 @@ static void DissectFullPath(l_string FullPath, l_string FolderPath, l_string Fil
 }
 
 static win32_replay_buffer *Win32GetReplayBuffer(win32_state *State, int32 Index) {
+	Assert(Index > 0);
 	Assert(Index < ArrayCount(State->ReplayBuffers));
 	win32_replay_buffer *ReplayBuffer = &State->ReplayBuffers[Index];
 	return ReplayBuffer;
@@ -844,7 +845,7 @@ int WINAPI WinMain(HINSTANCE Instance, HINSTANCE PrevInstance, PSTR ComandLine, 
 	GameMemory.DEBUG_FreeFileMemory = DEBUG_FreeFileMemory;
 	
 	// Replay setup.
-	for(int ReplayIndex = 0; ReplayIndex < ArrayCount(Win32State.ReplayBuffers); ReplayIndex++) {
+	for(int ReplayIndex = 1; ReplayIndex < ArrayCount(Win32State.ReplayBuffers); ReplayIndex++) {
 		win32_replay_buffer *ReplayBuffer = &Win32State.ReplayBuffers[ReplayIndex];
 		Win32SetInputRecordFileName(ReplayBuffer, ReplayIndex, false);
 		ReplayBuffer->FileHandle = CreateFile(ReplayBuffer->InputRecordFileName, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
